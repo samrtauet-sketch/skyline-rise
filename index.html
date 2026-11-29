@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Petite Ville</title>
+<link rel="stylesheet" href="fonts/barlow.css">
+<link rel="stylesheet" href="css/style.css?v=185">
+<script>
+// SDK du portail qui heberge le jeu (Poki ou CrazyGames), ou ?portail=... pour
+// essayer. Charge sans bloquer la page ; PV_SDK se resout quand il est la (ou
+// qu'il n'a pas pu se charger : bloqueur de pubs, reseau).
+(function () {
+  var h = location.hostname + ' ' + (location.search.match(/portail=(\w+)/) || ['', ''])[1];
+  var p = /poki/i.test(h) ? 'poki' : /crazygames/i.test(h) ? 'crazygames' : '';
+  window.PV_PORTAIL = p;
+  window.PV_SDK = new Promise(function (ok) {
+    if (!p) return ok();
+    var s = document.createElement('script');
+    s.src = p === 'poki' ? 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js' : 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+    s.async = true; s.onload = s.onerror = function () { ok(); };
+    setTimeout(ok, 10000);
+    document.head.appendChild(s);
+  });
+})();
+</script>
+<style>
+/* ecran de chargement : affiche tout de suite, avant meme les scripts du jeu */
+#ecran-chargement { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #1d2328; color: #e8ecef;
+  font-family: Barlow, system-ui, sans-serif; transition: opacity .35s; }
+#ecran-chargement.fini { opacity: 0; pointer-events: none; }
+#ecran-chargement div { text-align: center; }
+#ecran-chargement b { display: block; font-size: 64px; line-height: 1; }
+#ecran-chargement h1 { margin: 10px 0 18px; font-size: 40px; font-weight: 700; }
+#ecran-chargement i { display: block; width: 200px; height: 6px; margin: auto; border-radius: 3px; background: #2f3840; overflow: hidden; position: relative; }
+#ecran-chargement i::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: 3px; background: #4f9e62; animation: pv-charge 1.1s ease-in-out infinite; }
+@keyframes pv-charge { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+</style>
+</head>
+<body>
+<div id="ecran-chargement"><div><b>🏙️</b><h1>Petite Ville</h1><i></i></div></div>
+<canvas id="carte"></canvas>
+<!-- l'interface (barres, menus, fenetres) est construite par js/ui.js -->
+<script src="js/data.js?v=185"></script>
+<script src="js/icones.js?v=185"></script>
+<script src="js/langue.js?v=185"></script>
+<script src="js/game.js?v=185"></script>
+<script src="js/iles.js?v=185"></script>
+<script src="js/bois.js?v=185"></script>
+<script src="js/fetes.js?v=185"></script>
+<script src="js/services.js?v=185"></script>
+<script src="js/funeraire.js?v=185"></script>
+<script src="js/bonheur.js?v=185"></script>
+<script src="js/objectifs.js?v=185"></script>
+<script src="js/evenements.js?v=185"></script>
+<script src="js/retention.js?v=185"></script>
+<script src="js/draw.js?v=185"></script>
+<script src="js/musique.js?v=185"></script>
+<script src="js/ads.js?v=185"></script>
+<script src="js/ui.js?v=185"></script>
+<script src="js/vendor/three.min.js"></script>
+<script src="js/rendu3d.js?v=185"></script>
+<script src="js/main.js?v=185"></script>
+<script>PV.demarrer();</script>
+</body>
+</html>

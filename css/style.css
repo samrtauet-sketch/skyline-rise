@@ -1,0 +1,902 @@
+/* =================================================================
+   Petite Ville - interface sobre facon Cities: Skylines :
+   panneaux plats gris anthracite (opaques, sans flou ni degrade),
+   pictos au trait, un seul bleu d'accent, orange pour les alertes.
+   ================================================================= */
+:root {
+  --fond: #23282d;
+  --carte: #2b3137;
+  --bouton: #343b42;
+  --survol: #3c444c;
+  --bord: #3a4148;
+  --texte: #e8ecef;
+  --doux: #9aa4ad;
+  --bleu: #3aa0d8;
+  --vert: #4f9e62;
+  --rouge: #c9503f;
+  --orange: #f0a020;
+  --or: #e3c46a;
+  --pub: #3aa0d8;
+  --ombre: 0 2px 6px rgba(0, 0, 0, .35);
+  --rayon: 4px;
+}
+/* pictos au trait : meme taille et meme couleur que le texte qui les entoure */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; }
+.ic-e { display: inline-flex; vertical-align: middle; line-height: 1; }
+.ic-e .ic { vertical-align: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8aa2ac; }
+body { font-family: "Barlow", system-ui, "Segoe UI", Roboto, sans-serif; font-feature-settings: "tnum"; color: var(--texte); user-select: none; -webkit-user-select: none; }
+canvas#carte { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+canvas#carte:active { cursor: grabbing; }
+/* scene 3D sous le canevas des indications (qui recoit les clics) */
+canvas#scene3d { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: saturate(1.15) contrast(1.06); }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:disabled { opacity: .45; cursor: default; }
+.panneau, .hud, #actions, #zoom, #info, #menu, .annonce { background: var(--fond); border: 0; box-shadow: var(--ombre); }
+.sep { width: 1px; align-self: stretch; background: var(--bord); margin: 4px 2px; }
+.doux { color: var(--doux); font-size: 12px; }
+@keyframes apparait { from { opacity: 0; } }
+
+/* ------------------------------------------------ barre d'infos (haut) */
+#haut { position: fixed; top: 10px; left: 10px; pointer-events: none; }
+.hud { pointer-events: auto; display: flex; align-items: stretch; gap: 0; padding: 0 4px; border-radius: var(--rayon); }
+.hud > .hud-item { padding: 7px 12px; border-right: 1px solid var(--bord); }
+.hud > .hud-item:last-child { border-right: 0; }
+.hud > .sep { display: none; }
+.hud-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hud-item b { display: block; font-size: 17px; font-weight: 600; line-height: 1.1; }
+.hud-item small { color: var(--doux); font-size: 11px; }
+.hud-item .ico { font-size: 19px; color: var(--doux); display: inline-flex; }
+.argent b { color: var(--texte); }
+#pop-bloc.alerte b { color: var(--orange); }
+#croissance.positif { color: var(--vert, #3a9a5a); }
+#croissance.negatif { color: var(--rouge, #c84a3a); }
+.niveau { width: 220px; }
+.rond { width: 30px; height: 30px; flex: none; border-radius: 3px; background: var(--bleu); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+.niv-txt { flex: 1; min-width: 0; }
+.niv-txt b { font-size: 14px; font-weight: 600; }
+.barre { height: 4px; background: var(--bord); border-radius: 2px; overflow: hidden; margin: 4px 0 3px; }
+#xp { height: 100%; width: 0; background: var(--bleu); transition: width .3s; }
+
+/* ------------------------------------------------ barre d'outils (bas) */
+#actions { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; gap: 2px; padding: 4px; border-radius: var(--rayon); }
+.act { position: relative; border-radius: 3px; padding: 7px 10px 6px; font-size: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 66px; line-height: 1.15; color: #b8c0c7; transition: background .12s; }
+.act:hover { background: var(--survol); }
+.act span { font-size: 11.5px; font-weight: 500; color: inherit; }
+.act small { font-size: 9.5px; color: var(--doux); }
+.act.principal { background: var(--bleu); color: #fff; }
+.act.actif { background: var(--bleu); color: #fff; }
+.act.actif small { color: #dff0fa; }
+#btn-demolir.actif { background: var(--rouge); }
+#btn-boost.actif { background: var(--bouton); color: var(--orange); }
+#btn-coffre.pret { color: var(--orange); }
+#btn-coffre.pret small { color: var(--orange); }
+.pastille { position: absolute; top: 3px; right: 8px; font-style: normal; background: var(--orange); color: #1d2125; font-weight: 700; font-size: 10px; min-width: 16px; padding: 1px 4px; border-radius: 2px; text-align: center; }
+
+#bandeau { position: fixed; top: 70px; left: 50%; transform: translate(-50%, -16px); opacity: 0; pointer-events: none; transition: .2s; background: var(--fond); border-left: 3px solid var(--bleu); border-radius: var(--rayon); padding: 6px 6px 6px 14px; display: flex; gap: 12px; align-items: center; font-size: 13.5px; box-shadow: var(--ombre); }
+#bandeau.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+
+/* ------------------------------------------------ zoom */
+#zoom { position: fixed; right: 10px; bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: var(--rayon); padding: 4px; }
+#zoom button { width: 32px; height: 32px; border-radius: 3px; background: var(--bouton); font-size: 18px; font-weight: 600; line-height: 1; }
+#zoom button:hover { background: var(--survol); }
+#zoom button:not(:disabled):active { transform: scale(.92); }
+#zoom-niv { position: relative; width: 4px; height: 64px; border-radius: 2px; background: var(--bord); overflow: hidden; }
+#zoom-niv i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bleu); border-radius: 3px; }
+
+/* ------------------------------------------------ annonce de niveau */
+#annonces { position: fixed; top: 10px; right: 10px; z-index: 6; }
+.annonce { border-radius: var(--rayon); border-left: 3px solid var(--bleu); padding: 10px 12px; width: 240px; transition: opacity .4s; }
+.annonce.part { opacity: 0; }
+.annonce-titre { font-weight: 700; font-size: 14px; color: var(--texte); }
+.annonce-bats > div { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.annonce-bats img { width: 48px; height: 48px; }
+.annonce .btn { width: 100%; }
+
+/* ------------------------------------------------ boutons */
+.btn { background: var(--bouton); color: var(--texte); border-radius: 3px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.btn small { font-weight: 500; font-size: 11px; opacity: .85; }
+.btn:not(:disabled):hover { filter: brightness(1.12); }
+.btn.vert { background: var(--bleu); color: #fff; }
+.btn.rouge { background: var(--rouge); color: #fff; }
+.btn.pub { background: var(--bouton); color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+/* pas de pub possible (bloqueur, pubs coupees par le portail) : pas de bouton qui ne ferait rien */
+body.pub-off .btn.pub, body.pub-off #btn-boost { display: none !important; }
+.btn.pub-jeu { background: var(--bleu); color: #fff; }
+.btn.grand { padding: 12px 26px; font-size: 16px; margin-top: 6px; }
+.btn:not(:disabled):active { transform: scale(.96); }
+.fermer { width: 28px; height: 28px; border-radius: 3px; background: transparent; color: var(--doux); font-size: 14px; flex: none; }
+.fermer:hover { background: var(--bouton); color: var(--texte); }
+
+/* ------------------------------------------------ menu de construction */
+#menu { position: fixed; left: 50%; bottom: 0; width: min(780px, 100%); transform: translate(-50%, 105%); transition: transform .25s ease; border-radius: var(--rayon) var(--rayon) 0 0; padding: 10px 12px 14px; z-index: 5; }
+#menu.ouvert { transform: translate(-50%, 0); }
+.menu-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+#onglets { display: flex; gap: 4px; overflow-x: auto; flex: 1; }
+.onglet { border-radius: 3px; padding: 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 18px; line-height: 1.1; flex: none; color: var(--doux); }
+.onglet:hover { background: var(--survol); }
+.onglet small { font-size: 10.5px; font-weight: 500; color: inherit; }
+.onglet.actif { background: var(--bleu); color: #fff; }
+#cartes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.carte-bat { position: relative; flex: none; width: 132px; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 6px 6px 8px; display: flex; flex-direction: column; align-items: center; text-align: center; transition: transform .1s, border-color .1s; }
+.carte-bat:hover { border-color: var(--bleu); }
+.carte-bat img { width: 84px; height: 84px; }
+.carte-bat .nom { font-weight: 600; font-size: 13px; }
+.carte-bat .taille { font-size: 10px; background: var(--bouton); border-radius: 2px; padding: 0 4px; color: var(--doux); }
+.carte-bat .effets { font-size: 10px; color: var(--doux); margin: 2px 0 4px; min-height: 26px; }
+.carte-bat .prix { font-weight: 600; color: var(--texte); font-size: 13.5px; }
+.carte-bat.cher .prix { color: var(--orange); }
+.carte-bat .collection { font-size: 10.5px; color: var(--bleu); min-height: 13px; }
+.carte-bat .verrou { position: absolute; inset: 0; border-radius: var(--rayon); display: none; place-items: center; font-weight: 700; font-size: 12px; background: rgba(26, 32, 40, .85); color: var(--doux); }
+.carte-bat.verrouille .verrou { display: grid; background: rgba(35, 40, 45, .88); }
+
+/* ------------------------------------------------ fiche du batiment */
+#info { position: fixed; left: 10px; bottom: 80px; width: 300px; border-radius: var(--rayon); padding: 12px 14px; transform: translateX(-120%); transition: transform .2s ease; }
+#info.visible { transform: none; }
+.info-tete { display: flex; gap: 10px; align-items: center; }
+.info-tete img { width: 60px; height: 60px; }
+.info-tete .niv { color: var(--doux); font-size: 12px; }
+.info-tete .fermer { margin-left: auto; }
+.info-stats { font-size: 13px; line-height: 1.75; margin: 8px 0; color: #b8c0c7; }
+.info-stats b { color: var(--texte); }
+.info-stats .alerte { color: var(--orange); }
+.info-boutons { display: flex; gap: 6px; flex-wrap: wrap; }
+.info-boutons .btn { flex: 1 1 auto; }
+.info-boutons #b-demolir { flex: 0 0 auto; }
+
+/* ------------------------------------------------ fenetres */
+.modal-fond { position: fixed; inset: 0; background: rgba(15, 18, 22, .55); display: grid; place-items: center; z-index: 10; animation: apparait .2s; }
+.modal { position: relative; background: var(--fond); color: var(--texte); border: 0; border-top: 3px solid var(--bleu); border-radius: var(--rayon); padding: 22px; width: min(380px, calc(100% - 32px)); text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, .4); }
+.modal.large { width: min(620px, calc(100% - 24px)); max-height: calc(100% - 40px); overflow-y: auto; }
+.modal h2 { margin: 4px 0 10px; font-size: 20px; font-weight: 600; }
+.modal p { color: #b8c0c7; font-size: 14.5px; line-height: 1.5; }
+.modal ul { text-align: left; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+.fermer.coin { position: absolute; top: 12px; right: 12px; }
+.grand-emoji { font-size: 40px; color: var(--bleu); }
+.modal-boutons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.modal-boutons .btn { padding: 10px 18px; font-size: 14px; }
+.champ-texte { width: 100%; padding: 10px 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .15); background: var(--carte); color: var(--texte); font: inherit; font-size: 16px; font-weight: 700; text-align: center; outline: none; margin-bottom: 4px; }
+.champ-texte:focus { border-color: var(--bleu); }
+.prix-terrain { font-size: 26px; font-weight: 600; color: var(--texte); margin: 6px 0; }
+
+.toast { background: var(--fond); border-left: 3px solid var(--doux); color: var(--texte); border-radius: var(--rayon); padding: 9px 16px; font-size: 13.5px; font-weight: 500; box-shadow: var(--ombre); transition: opacity .4s; }
+.toast.erreur { border-left-color: var(--orange); }
+.toast.niveau { border-left-color: var(--bleu); }
+.toast.part { opacity: 0; }
+#toasts { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 20; }
+
+/* ------------------------------------------------ port et iles */
+.etapes { display: flex; flex-direction: column; gap: 8px; text-align: left; margin: 10px 0; }
+.etape { display: flex; align-items: center; gap: 10px; background: var(--carte); border-radius: var(--rayon); padding: 8px 10px; font-size: 13px; opacity: .6; }
+.etape.courante { opacity: 1; box-shadow: inset 3px 0 0 var(--bleu); }
+.etape.faite { opacity: 1; box-shadow: inset 3px 0 0 var(--vert); }
+.etape .ico { font-size: 22px; color: var(--doux); display: inline-flex; }
+.etape > div { flex: 1; }
+.etape .ok, .cout .ok { color: var(--vert); }
+.cout .non, small.non { color: var(--orange); }
+.cout { font-weight: 700; }
+
+/* petits jeux */
+.peche-poissons { font-size: 24px; min-height: 32px; margin: 6px 0; }
+.peche-barre { position: relative; height: 28px; background: #2a5a72; border-radius: 3px; margin: 12px 4px 16px; overflow: hidden; }
+.peche-zone { position: absolute; top: 0; bottom: 0; background: rgba(76, 175, 106, .85); border-left: 2px solid #fff; border-right: 2px solid #fff; }
+.peche-curseur { position: absolute; top: -4px; bottom: -4px; width: 6px; margin-left: -3px; background: #fff; border-radius: 3px; box-shadow: 0 0 6px rgba(0, 0, 0, .5); }
+.tresor-grille { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 290px; margin: 8px auto; }
+.case-sable { aspect-ratio: 1; border-radius: 3px; background: #d6c69c; font-size: 21px; color: #333; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2); }
+.case-sable:disabled { opacity: 1; }
+.case-sable.chaud { background: #e8906a; }
+.case-sable.tiede { background: #e8c97a; }
+.case-sable.froid { background: #8fb8cc; }
+.case-sable.trouve { background: #7fd08f; }
+.tresor-reste, .memoire-coups { font-weight: 700; }
+.memoire-grille { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 300px; margin: 8px auto; }
+.carte-mem { aspect-ratio: 1; border-radius: 3px; background: var(--bleu); color: #23282d; font-size: 27px; transition: transform .2s, background .2s; }
+.carte-mem span { visibility: hidden; }
+.carte-mem.vue { background: #e8edf2; transform: rotateY(180deg) scaleX(-1); }
+.carte-mem.vue span { visibility: visible; }
+.carte-mem.paire { background: #cfeed6; box-shadow: inset 0 0 0 2px var(--vert); }
+
+/* ------------------------------------------------ objectifs */
+/* liste ouverte a la demande, juste au-dessus de la barre d'outils */
+#objectifs { position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); width: 320px; max-height: calc(100vh - 150px); overflow-y: auto; background: var(--fond); border: 0; box-shadow: var(--ombre); border-radius: var(--rayon); padding: 8px 10px; z-index: 7; }
+.obj-titre { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--doux); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
+.obj-titre .fermer { width: 24px; height: 24px; font-size: 11px; }
+.obj { display: flex; gap: 8px; align-items: center; }
+#objectifs .obj { padding: 7px 0; border-top: 1px solid var(--bord); }
+.obj .ico { font-size: 15px; }
+.obj-corps { flex: 1; min-width: 0; }
+.obj-texte { font-size: 12px; font-weight: 600; }
+.obj-barre { height: 3px; background: #3a4452; border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.obj-barre div { height: 100%; background: var(--bleu); }
+.obj-compte { font-size: 10.5px; color: var(--doux); white-space: nowrap; }
+.obj-gain { font-size: 11px; color: var(--doux); margin-top: 3px; }
+.obj.fini .obj-texte { color: var(--bleu); }
+.obj-prendre { padding: 4px 9px; font-size: 12px; border-radius: 3px; flex: none; }
+/* ------------------------------------------------ ecran titre */
+#titre { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(20, 24, 28, .55); }
+.titre-boite { text-align: center; }
+body.sur-titre #haut, body.sur-titre #actions, body.sur-titre #objectifs, body.sur-titre #zoom { display: none; }
+.titre-boite { background: var(--fond); padding: 30px 46px 32px; border-radius: var(--rayon); border-top: 3px solid var(--bleu); box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
+.titre-logo { font-size: 46px; color: var(--bleu); }
+#titre h1 { margin: 6px 0 4px; font-size: 46px; font-weight: 700; letter-spacing: .5px; }
+#titre p { color: var(--doux); margin: 0 0 24px; font-size: 16px; }
+#titre .btn.grand { font-size: 19px; padding: 13px 44px; border-radius: 3px; }
+
+/* ------------------------------------------------ recompense du jour */
+.jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 12px 0 4px; }
+.jour { background: var(--carte); border-radius: 3px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 18px; }
+.jour small { font-size: 9.5px; color: var(--doux); }
+.jour.pris { opacity: .5; }
+.jour.aujourdhui { background: var(--bleu); color: #fff; }
+.jour.aujourdhui small { color: #dff0fa; }
+
+/* ------------------------------------------------ banque et depenses */
+#revenu.negatif, #argent.negatif { color: var(--orange); }
+.btn.bleu { background: var(--bleu); color: #fff; }
+.banque-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.banque-stats > div { background: var(--carte); border-radius: 3px; padding: 8px 4px; display: flex; flex-direction: column; }
+.banque-stats b { font-size: 16px; color: var(--texte); }
+.banque-stats small { color: var(--doux); font-size: 11px; }
+.banque-choix { display: flex; flex-direction: column; gap: 6px; }
+.prets { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; text-align: left; }
+.pret { display: flex; align-items: center; gap: 8px; background: var(--carte); border-radius: 3px; padding: 8px 10px; font-size: 12.5px; }
+.pret > div { flex: 1; }
+.pret small { color: var(--doux); }
+.banque-suivant { font-size: 12.5px !important; color: var(--bleu) !important; margin-top: 12px; }
+/* ------------------------------------------------ pub simulee */
+.pub-simulee { position: fixed; inset: 0; background: #111; z-index: 50; display: grid; place-items: center; color: #fff; }
+.pub-boite { text-align: center; }
+.pub-etiquette { font-size: 12px; opacity: .6; text-transform: uppercase; letter-spacing: 2px; }
+.pub-titre { font-size: 22px; font-weight: 700; margin: 14px 0; }
+.pub-compte { font-size: 40px; font-weight: 700; color: var(--texte); }
+
+/* ------------------------------------------------ petits ecrans */
+@media (max-width: 760px) {
+  /* (l'icone est elle-meme dans un span : on ne cache que le texte) */
+  .act { min-width: 0; flex: 1 1 0; padding: 9px 4px; }
+  .act > span:not(.ic-e), .act > small { display: none; }
+  #actions { left: 8px; right: 58px; max-width: none; transform: none; }
+  #actions > .sep { margin: 4px 0; }
+  .niveau { width: 140px; }
+  #prochain, #pop-bloc small { display: none; }
+  #info { left: 8px; right: 8px; width: auto; bottom: 70px; }
+  #objectifs { width: calc(100% - 20px); }
+  #titre h1 { font-size: 36px; }
+}
+
+/* bandeau : petits outils (routes) */
+#bandeau-outils { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+#bandeau-outils:empty { display: none; }
+.btn.mini { padding: 5px 9px; font-size: 12px; min-height: 0; }
+.btn.mini.choisi { background: var(--bleu); color: #fff; }
+.style-route i { display: inline-block; width: 14px; height: 14px; border-radius: 2px; margin-right: 5px; vertical-align: -2px; border: 1px solid rgba(255, 255, 255, .25); }
+.sep-b { width: 1px; align-self: stretch; background: var(--bord); margin: 0 3px; }
+@media (max-width: 760px) {
+  #bandeau { left: 8px; right: 8px; transform: translate(0, -16px); flex-wrap: wrap; justify-content: center; }
+  #bandeau.visible { transform: none; }
+  #bandeau > span, #bandeau-outils { flex: 1 1 100%; min-width: 0; white-space: normal; text-align: center; justify-content: center; }
+  #bois-bloc { display: none !important; }
+}
+
+/* outil de selection : panneau des actions sur la zone */
+#zone-actions { position: fixed; left: 50%; bottom: 84px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: .2s;
+  width: min(560px, calc(100% - 16px)); background: var(--fond); border: 0; border-radius: var(--rayon); padding: 10px 12px; box-shadow: var(--ombre); }
+#zone-actions.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.za-tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+.za-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn.za { flex: 1 1 150px; font-size: 12.5px; padding: 7px 10px; }
+.btn.za:disabled { opacity: .45; }
+.za-styles { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--doux); }
+.za-styles span { margin-right: 4px; }
+.za-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 5px; max-height: 240px; overflow-y: auto; margin-bottom: 8px; }
+.za-bat { background: var(--bouton); border-radius: 3px; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; color: var(--texte); }
+.za-bat img { width: 44px; height: 44px; }
+.za-bat small { color: var(--doux); font-size: 10px; }
+.za-bat.cher { opacity: .5; }
+@media (max-width: 760px) { #zone-actions { bottom: 70px; } }
+
+/* services dans la barre du haut */
+#services-bloc { pointer-events: auto; cursor: pointer; }
+.services-ico { display: grid; grid-template-columns: repeat(2, auto); gap: 1px 4px; font-size: 12px; line-height: 1.25; }
+.services-ico { font-size: 14px; color: var(--doux); }
+.services-ico span { border-radius: 2px; padding: 0 1px; }
+.services-ico span.manque { color: var(--orange); }
+/* fenetre de gestion */
+.gestion h3 { margin: 14px 0 6px; font-size: 14px; }
+.onglets-g { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 10px; }
+.onglets-g button { background: var(--bouton); color: var(--texte); border-radius: 3px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+.onglets-g button.actif { background: var(--bleu); color: #fff; }
+@media (pointer: coarse), (max-height: 500px) { .onglets-g button { min-height: 40px; } }
+.colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ligne-g { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 13px; }
+.ligne-g.total { font-size: 15px; border: 0; margin-top: 8px; color: var(--texte); }
+.ligne-g.negatif b, .ligne-g.total.negatif { color: var(--orange); }
+.taxe { display: grid; grid-template-columns: 130px 1fr 46px; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+.taxe input { width: 100%; accent-color: var(--bleu); }
+.service { display: grid; grid-template-columns: 120px 1fr 140px; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 13px; }
+.service .jauge { height: 6px; background: var(--bord); border-radius: 2px; overflow: hidden; }
+.service .jauge i { display: block; height: 100%; border-radius: 2px; }
+.service .jauge i.ok { background: var(--bleu); } .service .jauge i.non { background: var(--orange); }
+.alerte { color: var(--orange); }
+.service .val { text-align: right; color: var(--doux); font-size: 12px; }
+.choix { display: block; margin: 5px 0; font-size: 13px; }
+.vues { margin-top: 10px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; font-size: 12.5px; }
+.ress { display: grid; grid-template-columns: 110px 70px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 13px; }
+.ress small { color: var(--doux); }
+@media (max-width: 760px) { .colonnes { grid-template-columns: 1fr; } .service { grid-template-columns: 90px 1fr; } .service .val { grid-column: 1 / -1; text-align: left; } .taxe { grid-template-columns: 100px 1fr 40px; } }
+
+/* tailles des pictos selon l'endroit */
+.act .ic { width: 22px; height: 22px; }
+.hud-item .ico .ic { width: 20px; height: 20px; }
+.onglet .ic { width: 20px; height: 20px; }
+.grand-emoji .ic { width: 44px; height: 44px; }
+.titre-logo .ic { width: 52px; height: 52px; }
+.etape .ico .ic { width: 22px; height: 22px; }
+.modal.gestion { text-align: left; }
+.modal.gestion h2 { text-align: center; }
+.modal.gestion .alerte, .modal.gestion .doux { margin: 4px 0 8px; }
+
+/* bandeau « tu suis » */
+#suivi { position: fixed; top: 70px; left: 50%; transform: translate(-50%, -16px); opacity: 0; pointer-events: none; transition: .2s;
+  background: var(--fond); border-left: 3px solid var(--bleu); border-radius: var(--rayon); padding: 6px 6px 6px 14px; display: flex; gap: 12px; align-items: center; font-size: 13.5px; box-shadow: var(--ombre); z-index: 4; }
+#suivi.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.info-boutons { flex-wrap: wrap; }
+.info-boutons #b-deplacer, .info-boutons #b-supprimer { flex: 0 0 auto; padding: 8px 11px; }
+.info-boutons .btn small { white-space: nowrap; }
+
+/* bandeau des outils : texte sur une ligne, outils en rangee dessous */
+#bandeau { flex-wrap: wrap; max-width: min(860px, calc(100% - 20px)); row-gap: 6px; padding: 8px 8px 8px 14px; }
+#bandeau > span { flex: 1 1 auto; min-width: 260px; }
+#bandeau-outils { flex: 1 1 100%; order: 3; }
+#bandeau-fini, #bandeau-annuler { order: 2; }
+.btn.mini { flex-direction: row; gap: 5px; }
+.btn.mini small { opacity: .75; }
+/* messages : au-dessus de la barre d'outils, ils ne cachent plus les bandeaux */
+#toasts { top: auto; bottom: 92px; flex-direction: column-reverse; }
+
+/* cartes des reseaux (routes, lignes, tuyaux) */
+.vignette-reseau { width: 84px; height: 84px; display: grid; place-items: center; font-size: 34px; color: var(--c); }
+.vignette-reseau::after { content: ""; position: absolute; }
+.carte-reseau .prix small { color: var(--doux); font-weight: 400; font-size: 11px; }
+/* messages en haut a droite : ils ne cachent ni le menu ni les bandeaux */
+#toasts { top: 72px; bottom: auto; left: auto; right: 12px; transform: none; align-items: flex-end; flex-direction: column; }
+@media (max-width: 760px) { #toasts { right: 8px; left: 8px; align-items: center; top: 120px; } }
+/* barres de defilement assorties */
+* { scrollbar-color: #4a525a #23282d; scrollbar-width: thin; }
+::-webkit-scrollbar { height: 8px; width: 8px; } ::-webkit-scrollbar-track { background: #23282d; } ::-webkit-scrollbar-thumb { background: #4a525a; border-radius: 4px; }
+
+/* jauge d'evolution dans la fiche */
+.evo { margin: 4px 0; line-height: 1.45; }
+.evo .jauge { height: 5px; background: var(--bord); border-radius: 2px; overflow: hidden; margin: 3px 0; }
+.evo .jauge i { display: block; height: 100%; background: var(--bleu); }
+.evo .jauge { position: relative; overflow: visible; }
+.evo .jauge b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texte); }
+/* effet des taxes sous chaque curseur */
+
+/* bonheur des habitants et vent */
+#bonheur-bloc, #vent-bloc { pointer-events: auto; cursor: pointer; }
+#bonheur-bloc.alerte b { color: var(--orange); }
+.jauge-b { width: 46px; height: 4px; background: var(--bord); border-radius: 2px; margin-top: 3px; overflow: hidden; }
+.jauge-b i, .jauge-bonheur i { display: block; height: 100%; background: #5cc070; }
+.jauge-b i.moyen, .jauge-bonheur i.moyen { background: #e0c040; }
+.jauge-b i.mal, .jauge-bonheur i.mal { background: var(--orange); }
+.jauge-bonheur { position: relative; height: 6px; background: var(--bord); border-radius: 2px; margin: 4px 0; }
+.jauge-bonheur b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texte); }
+.fleche-vent { display: inline-block; font-size: 18px; color: var(--bleu); transition: transform .4s linear; margin-right: 4px; }
+#vent-bloc b { font-size: 12px; }
+.raisons { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; }
+.raisons .neg { color: var(--orange); }
+.raisons .pos { color: var(--doux); }
+@media (max-width: 700px) { #vent-bloc div { display: none; } }
+.info-protection { background: rgba(58,160,216,.15); border-left: 3px solid var(--bleu); padding: 6px 8px; margin: 6px 0; }
+#horloge-bloc b { font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { #horloge-bloc small { display: none; } }
+
+/* ---------------------------------------------------------------- coffre : pack de cartes */
+.btn.or { background: #c99a2e; color: #1d1a12; }
+.btn.pub.offre:not(:disabled) { animation: offre 1.6s ease-in-out infinite; }
+.btn.pub.offre s { opacity: .7; }
+@keyframes offre { 50% { box-shadow: inset 0 0 0 1px var(--orange), 0 0 12px rgba(240, 160, 32, .55); } }
+.pack-fond { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px;
+  background: radial-gradient(circle at 50% 40%, #2c3a4a, #10151b 75%); animation: apparait .25s; overflow: hidden; }
+.pack-scene { position: relative; width: 200px; height: 170px; display: grid; place-items: center; transition: height .4s, width .4s; }
+.pack-coffre { font-size: 110px; line-height: 1; animation: flotte 1.8s ease-in-out infinite; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .5)); z-index: 1; }
+.pack-coffre.secoue { animation: secoue .12s linear infinite; }
+@keyframes flotte { 50% { transform: translateY(-10px) scale(1.04); } }
+@keyframes secoue { 0% { transform: rotate(-8deg) scale(1.05); } 50% { transform: rotate(8deg) scale(1.12); } 100% { transform: rotate(-8deg) scale(1.05); } }
+.pack-rayons { position: absolute; inset: -60px; opacity: 0; transition: opacity .4s;
+  background: repeating-conic-gradient(rgba(255, 220, 120, .35) 0 10deg, transparent 10deg 30deg); border-radius: 50%;
+  -webkit-mask: radial-gradient(circle, #000 20%, transparent 70%); mask: radial-gradient(circle, #000 20%, transparent 70%); animation: tourne 8s linear infinite; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.pack-fond.ouvert .pack-rayons { opacity: 1; }
+.pack-fond.ouvert .pack-scene { height: 90px; }
+.pack-fond.ouvert .pack-coffre { font-size: 64px; animation: eclat .5s ease-out, flotte 1.8s ease-in-out .5s infinite; }
+@keyframes eclat { from { transform: scale(2.4); opacity: 0; } }
+.pack-titre { margin: 0; font-size: 22px; font-weight: 600; color: #fff; text-align: center; }
+.pack-cartes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 640px; perspective: 900px; }
+.pk-carte { position: relative; width: 108px; height: 150px; cursor: pointer; transition: transform .2s;
+  animation: donne .45s cubic-bezier(.2, 1.3, .5, 1) backwards; }
+@keyframes donne { from { transform: translateY(-160px) rotate(-25deg) scale(.4); opacity: 0; } }
+.pk-carte:not(.vue):hover { transform: translateY(-6px); }
+/* retournement : la carte s'aplatit puis se redresse cote face */
+.pk-carte.vue { cursor: default; animation: retourne .45s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes retourne { 0% { transform: scaleX(1); } 35% { transform: scaleX(0) scale(1.1); } 100% { transform: scaleX(1); } }
+.pk-carte .pk-face { display: none; }
+.pk-carte.vue .pk-dos { display: none; }
+.pk-carte.vue .pk-face { display: flex; }
+.pk-dos, .pk-face { position: absolute; inset: 0; border-radius: 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
+.pk-dos { font-size: 40px; border: 3px solid #e3c46a; background: repeating-linear-gradient(45deg, #2f5f86 0 10px, #284f70 10px 20px); }
+.pk-face { background: var(--carte); border: 3px solid #8a949c; color: #fff; padding: 8px; text-align: center; }
+.pk-carte .pk-face { display: none; }
+.pk-carte.vue .pk-face { display: flex; }
+.pk-face .pk-rar { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: #b9c2c9; }
+.pk-face .pk-ico { font-size: 38px; line-height: 1.1; }
+.pk-face b { font-size: 18px; }
+.pk-face small { font-size: 11px; color: var(--doux); line-height: 1.2; }
+.pk-carte.rare .pk-face { border-color: #4aa3ff; box-shadow: 0 0 18px rgba(74, 163, 255, .6); }
+.pk-carte.rare .pk-rar { color: #7cbcff; }
+.pk-carte.epique .pk-face { border-color: #b46cff; box-shadow: 0 0 24px rgba(180, 108, 255, .75); background: linear-gradient(160deg, #3b2a55, #2b3137); }
+.pk-carte.epique .pk-rar { color: #d2a6ff; }
+.pk-carte.legendaire .pk-face { border-color: #ffd34d; background: linear-gradient(160deg, #6b4d10, #2b3137 70%); animation: legende 1.2s ease-in-out infinite; }
+.pk-carte.legendaire .pk-rar { color: #ffe08a; }
+@keyframes legende { 50% { box-shadow: 0 0 34px rgba(255, 211, 77, .95); } }
+/* les cartes rares se devinent : le dos brille deja un peu */
+.pk-carte.epique:not(.vue) .pk-dos { box-shadow: 0 0 14px rgba(180, 108, 255, .5); }
+.pk-carte.legendaire:not(.vue) .pk-dos { box-shadow: 0 0 18px rgba(255, 211, 77, .7); }
+.pack-fond.flash-epique { animation: flashE .7s; }
+.pack-fond.flash-legendaire { animation: flashL .7s; }
+@keyframes flashE { 15% { box-shadow: inset 0 0 160px rgba(180, 108, 255, .7); } }
+@keyframes flashL { 15% { box-shadow: inset 0 0 220px rgba(255, 211, 77, .9); } }
+.pack-boutons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; min-height: 54px; }
+@media (max-width: 520px) { .pk-carte { width: 92px; height: 130px; } .pack-cartes { gap: 8px; } .pk-face .pk-ico { font-size: 30px; } }
+
+/* ---------------------------------------------------------------- gestion : cartes de la ville */
+.cartes-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.carte-g { background: var(--bouton); color: var(--texte); border: 1px solid var(--bord); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; cursor: pointer; font: inherit; }
+.carte-g:hover { background: var(--survol); }
+.carte-g.choisie { border-color: var(--bleu); box-shadow: inset 0 0 0 1px var(--bleu); }
+.carte-g .cg-ico { font-size: 22px; color: var(--bleu); }
+.carte-g b { font-size: 14px; }
+.carte-g small { font-size: 11.5px; color: var(--doux); line-height: 1.3; }
+#legende-vue { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px);
+  background: var(--fond); border-top: 3px solid var(--bleu); border-radius: var(--rayon); padding: 7px 10px; box-shadow: var(--ombre); font-size: 13px; }
+#legende-vue .cg-ico { color: var(--bleu); font-size: 18px; }
+#legende-vue small { color: var(--doux); }
+#legende-vue .fermer { background: var(--bouton); color: var(--texte); border: 0; border-radius: 3px; width: 26px; height: 26px; cursor: pointer; flex: none; }
+@media (max-width: 600px) { #legende-vue small { display: none; } }
+
+/* ---------------------------------------------------------------- defis, urgences */
+.defis-titre { margin-top: 10px; }
+.defis-titre small { margin-left: 8px; color: var(--orange); font-weight: 600; font-size: 11.5px; }
+.obj-coffre { width: 100%; margin-top: 6px; }
+.urgence { background: rgba(201, 80, 63, .18); border-left: 3px solid var(--rouge); padding: 6px 8px; margin: 6px 0; font-size: 13px; border-radius: 3px; }
+.commerce { text-align: left; margin-top: 10px; }
+.offre-c { display: flex; align-items: center; gap: 8px; background: var(--carte); border: 1px solid var(--bord); border-radius: 4px; padding: 8px; margin: 6px 0; }
+.offre-c .ico { font-size: 22px; }
+.offre-c > div { flex: 1; font-size: 13px; }
+.offre-c small { color: var(--doux); }
+.offre-c .plus { color: #6fd08a; font-weight: 700; }
+
+/* paliers */
+#niveau-bloc { cursor: pointer; }
+.paliers { display: flex; flex-direction: column; gap: 8px; text-align: left; margin: 10px 0; }
+.palier-l { background: rgba(255, 255, 255, .04); border-left: 3px solid #555c63; border-radius: 3px; padding: 8px 10px; }
+.palier-l.fait { border-left-color: var(--vert); opacity: .75; }
+.palier-l.encours { border-left-color: var(--bleu); background: rgba(58, 160, 216, .1); }
+.palier-l.futur { opacity: .6; }
+.palier-t { display: flex; justify-content: space-between; gap: 8px; font-size: 14.5px; }
+.palier-t span { color: #b8c0c7; font-size: 13px; }
+.palier-l ul { margin: 4px 0 0; font-size: 13px; line-height: 1.55; }
+.palier-l .barre { margin-top: 5px; height: 6px; }
+.palier-l .barre div { height: 100%; background: var(--bleu); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+/* etiquette de categorie dans un onglet qui en regroupe plusieurs */
+.sep-cat { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 34px; border-left: 2px solid var(--survol); font-size: 16px; color: var(--doux); }
+.sep-cat small { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+/* options : curseur des graphismes et bouton Auto a cote */
+.reglage-graph { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.reglage-graph span { font-weight: 600; white-space: nowrap; }
+.reglage-graph input { flex: 1; min-width: 90px; accent-color: var(--bleu); cursor: pointer; }
+.reglage-graph input.en-auto { opacity: .45; }
+.reglage-graph b { width: 64px; font-size: 13px; }
+.reglage-graph input[type=range] { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; padding: 0; border: 0; }
+.reglage-graph input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #5a6068, var(--bleu)); }
+.reglage-graph input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; border: 3px solid var(--bleu); }
+.reglage-graph input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #5a6068, var(--bleu)); }
+.reglage-graph input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--bleu); }
+.reglage-graph input[type=range]:focus { outline: none; }
+.reglage-graph input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(80,160,255,.4); }
+
+/* fete en cours : surprises a trouver sur la carte */
+#fete { position: fixed; top: 112px; left: 12px; display: none; gap: 10px; align-items: center; background: var(--fond); border-left: 3px solid var(--orange);
+  border-radius: var(--rayon); padding: 6px 6px 6px 12px; font-size: 13px; box-shadow: var(--ombre); z-index: 4; max-width: calc(100% - 24px); }
+#fete.visible { display: flex; }
+/* retention : main du tutoriel, bulle d'etape, prochain deblocage, crise, photo */
+#tuto { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); background: var(--fond); border-left: 3px solid var(--bleu); box-shadow: var(--ombre);
+  border-radius: var(--rayon); padding: 8px 14px; z-index: 30; max-width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+#tuto small { color: var(--doux); font-size: 11.5px; }
+#tuto b { font-size: 15px; font-weight: 600; }
+#tuto-main { position: fixed; z-index: 60; pointer-events: none; width: 0; height: 0; }
+#tuto-main span { position: absolute; left: -17px; top: -2px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); animation: tuto-tape 1s ease-in-out infinite; }
+#tuto-main svg { display: block; }
+@keyframes tuto-tape { 0%, 100% { transform: translate(0, 10px); } 50% { transform: translate(0, 0); } }
+#a-venir { position: fixed; top: 66px; left: 10px; background: var(--fond); box-shadow: var(--ombre); border-radius: var(--rayon);
+  padding: 4px 12px 6px; z-index: 6; font-size: 12.5px; color: var(--doux); display: flex; flex-direction: column; gap: 3px; max-width: calc(100vw - 32px); white-space: nowrap; }
+#a-venir b { color: var(--texte); font-weight: 600; }
+#a-venir > i { display: block; height: 3px; background: var(--bord); border-radius: 2px; overflow: hidden; }
+#a-venir > i > i { display: block; height: 100%; background: var(--bleu); }
+#crise { position: fixed; top: 106px; right: 12px; width: 270px; background: var(--fond); border-left: 3px solid var(--orange); box-shadow: var(--ombre);
+  border-radius: var(--rayon); padding: 8px 12px; z-index: 8; display: none; flex-direction: column; gap: 4px; font-size: 13px; }
+#crise.visible { display: flex; }
+#crise small { color: var(--doux); }
+#crise .crise-barre { height: 5px; background: var(--bord); border-radius: 3px; overflow: hidden; }
+#crise .crise-barre i { display: block; height: 100%; background: var(--orange); }
+#crise .btn { align-self: flex-start; }
+.medailles { display: flex; gap: 6px; padding: 4px 0 6px; flex-wrap: wrap; }
+.medailles .btn small { display: block; font-size: 10.5px; opacity: .8; }
+.medailles .prise { opacity: .5; }
+.semaine-txt { font-size: 12px; padding: 2px 0 4px; }
+.confettis { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+.confettis i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 1px; animation: confetti linear forwards; }
+@keyframes confetti { to { transform: translate(var(--d), 105vh) rotate(720deg); } }
+body.photo #haut, body.photo #actions, body.photo #zoom, body.photo #objectifs, body.photo #info, body.photo #toasts, body.photo #a-venir,
+body.photo #crise, body.photo #fete, body.photo #tuto, body.photo #tuto-main, body.photo #annonces, body.photo #zone-actions, body.photo #suivi { display: none !important; }
+#photo { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: var(--fond); box-shadow: var(--ombre); border-radius: var(--rayon);
+  padding: 8px 12px; z-index: 50; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); font-size: 13px; }
+#photo label { display: flex; gap: 6px; align-items: center; }
+#photo .photo-saisons { display: flex; gap: 4px; flex-wrap: wrap; }
+@media (max-width: 600px) { #a-venir { top: 110px; font-size: 11.5px; } #crise { top: 150px; width: calc(100vw - 24px); } #tuto { bottom: 84px; } }
+@media (max-width: 760px) { #fete { top: auto; bottom: 64px; left: 8px; right: 58px; } }   /* (en haut, la carte de crise le cachait) */
+
+/* cartes de la gestion : assemblees par theme, + pour en ajouter une */
+.carte-g { position: relative; }
+.carte-g.assemblee { border-style: dashed; border-color: var(--bleu); }
+.cg-plus { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--fond); border: 1px solid var(--bord); font-weight: 700; color: var(--bleu); }
+.cg-plus:hover { background: var(--bleu); color: #fff; }
+/* titres de theme dans l'onglet Cartes de la gestion : a l'horizontale */
+.gestion .sep-cat { width: auto; flex-direction: row; justify-content: flex-start; border-left: 0; border-bottom: 1px solid var(--bord); margin: 14px 0 0; padding-bottom: 4px; gap: 8px; }
+.gestion .sep-cat small { writing-mode: horizontal-tb; transform: none; font-size: 13px; }
+
+/* copie d'essai : declencher les catastrophes */
+#bac { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+  max-width: calc(100vw - 32px); padding: 8px 10px; border-radius: 10px; background: rgba(30, 34, 40, .92); color: #fff; font-size: 13px; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+#bac span { opacity: .7; margin-right: 6px; font-size: 12px; }
+#bac b { margin-right: 4px; }
+#bac button { border: 0; border-radius: 7px; padding: 6px 10px; background: #c8452e; color: #fff; font: inherit; cursor: pointer; }
+#bac button:hover { filter: brightness(1.15); }
+#bac button.retour { background: #3a7ad0; }
+
+/* ------------------------------------------------ rendez-vous (aujourd'hui / demain) */
+.rdv { list-style: none; margin: 6px 0; padding: 0; text-align: left; font-size: 13.5px; }
+.rdv li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.rdv li > span { width: 18px; text-align: center; color: var(--bleu); }
+#titre-rdv { margin: -12px auto 20px; max-width: 300px; background: rgba(255, 255, 255, .05); padding: 8px 12px; border-radius: 3px; }
+#rdv { position: fixed; right: 12px; bottom: 84px; z-index: 25; background: var(--fond); padding: 12px 16px 10px; border-radius: var(--rayon); border-top: 3px solid var(--bleu);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35); max-width: 300px; transform: translateY(12px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+#rdv.visible { opacity: 1; transform: none; pointer-events: auto; }
+#rdv .fermer { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: var(--doux); cursor: pointer; }
+body.photo #rdv, body.sur-titre #rdv { display: none; }
+
+/* ------------------------------------------------ toutes les tailles d'ecran */
+/* barre du haut : jamais plus large que l'ecran, les chiffres ne passent pas a la ligne ;
+   les blocs les moins utiles disparaissent quand la place manque */
+#haut { max-width: calc(100% - 20px); }
+.hud { max-width: 100%; }
+.hud-item b, .hud-item small { white-space: nowrap; }
+.ligne-g b { white-space: nowrap; }
+.niv-txt b, .niv-txt small { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .hud > .hud-item { padding: 7px 9px; } .niveau { width: 170px; } #prochain { display: none; } }
+@media (max-width: 900px) { #vent-bloc, #serie-bloc { display: none !important; } }
+@media (max-width: 760px) { #services-bloc { display: none; } .niveau { width: 120px; } }
+@media (max-width: 560px) {
+  #haut { top: 8px; left: 8px; max-width: calc(100% - 16px); }
+  #horloge-bloc { display: none; }
+  .niveau { width: auto; } .niv-txt { display: none; }
+  .hud > .hud-item { padding: 6px 7px; } .hud-item { gap: 5px; }
+  .hud-item b { font-size: 14.5px; } .hud-item small { font-size: 10px; }
+  .hud-item .ico { font-size: 16px; } .hud-item .ico .ic { width: 17px; height: 17px; }
+  .rond { width: 26px; height: 26px; font-size: 13px; }
+}
+@media (max-width: 380px) { .argent .ico, #pop-bloc .ico { display: none; } #bonheur-bloc .jauge-b { display: none; } }
+/* fenetres : jamais plus hautes que l'ecran (telephone tenu en largeur) */
+.modal { max-height: calc(100% - 20px); overflow-y: auto; }
+/* ecran titre : tient sur un petit telephone, en hauteur comme en largeur */
+.titre-boite { max-width: calc(100vw - 24px); box-sizing: border-box; max-height: calc(100vh - 16px); overflow-y: auto; }
+#titre-rdv { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .titre-boite { padding: 24px 18px 26px; } #titre .btn.grand { padding: 12px 32px; } }
+@media (max-height: 460px) {
+  .titre-boite { padding: 14px 28px 16px; }
+  .titre-logo { display: none; }
+  #titre h1 { font-size: 30px; margin-top: 0; }
+  #titre p { margin-bottom: 12px; }
+  #titre-rdv { margin: -4px auto 12px; }
+}
+/* tutoriel pendant que le menu de construction est ouvert : la bulle passe en haut
+   pour ne pas cacher les batiments a choisir */
+#menu.ouvert ~ #tuto { bottom: auto; top: 100px; }
+@media (max-width: 600px) { #menu.ouvert ~ #tuto { top: 62px; } }
+/* une fenetre ouverte passe devant tout : la bulle du tutoriel et sa main s'effacent */
+body:has(.modal-fond) #tuto, body:has(.modal-fond) #tuto-main { display: none !important; }
+/* telephone tenu en largeur : fenetres plus compactes */
+@media (max-height: 460px) {
+  .modal { padding: 12px 16px; }
+  .modal h2 { font-size: 17px; margin: 2px 0 6px; }
+  .modal p { font-size: 13px; line-height: 1.4; margin: 6px 0; }
+  .modal .grand-emoji { display: none; }
+  .modal-boutons { margin-top: 8px; }
+}
+
+/* trophees */
+.btn.obj-trophees { width: 100%; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.btn.obj-trophees small { color: var(--doux); font-size: 11px; }
+.modal .trophees { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; text-align: left; margin-top: 8px; }
+.trophee { display: flex; gap: 8px; align-items: center; background: var(--bouton); border-radius: 3px; padding: 6px 8px; opacity: .6; }
+.trophee.obtenu { opacity: 1; box-shadow: inset 3px 0 0 #e8b830; }
+.trophee b { display: block; font-size: 12.5px; }
+.trophee small { display: block; font-size: 11px; color: var(--doux); }
+.trophee .ico { font-size: 18px; }
+.trophee .obj-barre { margin-top: 3px; }
+
+/* cartes qui montent en rarete avant de se retourner */
+.pk-dos { flex-direction: column; gap: 6px; transition: border-color .25s, box-shadow .25s, background .25s; }
+.pk-dos .pk-niv { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #dfe6ec; }
+.pk-carte.rare:not(.vue) .pk-dos { border-color: #4aa3ff; box-shadow: 0 0 14px rgba(74, 163, 255, .55); background: repeating-linear-gradient(45deg, #24609a 0 10px, #1d4f80 10px 20px); }
+.pk-carte.epique:not(.vue) .pk-dos { border-color: #b46cff; background: repeating-linear-gradient(45deg, #5a2f8a 0 10px, #4a2672 10px 20px); }
+.pk-carte.legendaire:not(.vue) .pk-dos { border-color: #ffd34d; background: repeating-linear-gradient(45deg, #8a6612 0 10px, #74550e 10px 20px); }
+.pk-carte.monte { animation: pk-monte .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes pk-monte { 0% { transform: scale(1); } 30% { transform: scale(1.18) rotate(-4deg); } 60% { transform: scale(.96) rotate(3deg); } 100% { transform: scale(1); } }
+.pk-up { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-weight: 800; font-size: 13px;
+  color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); animation: pk-up .65s ease-out forwards; pointer-events: none; }
+@keyframes pk-up { from { opacity: 0; transform: translate(-50%, 10px); } 30% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -26px); } }
+
+/* bouton « Passer le tutoriel » dans la bulle (la bulle laisse passer les clics, pas le bouton) */
+#tuto-passer { pointer-events: auto; align-self: flex-end; margin-top: 4px; font-size: 11.5px; opacity: .85; }
+#tuto-passer:hover { opacity: 1; }
+
+/* ------------------------------------------------ doigts et petits ecrans */
+/* cibles d'au moins 40-44 px au doigt */
+@media (max-width: 760px) {
+  .act { min-height: 44px; }
+  #zoom button { width: 40px; height: 40px; }
+  #menu-fermer { min-width: 40px; min-height: 40px; }
+  #bandeau .btn { min-height: 40px; }
+  #suivi .btn.mini { min-height: 36px; padding: 6px 12px; }
+  #bandeau { top: 62px; font-size: 12.5px; padding: 6px 6px 6px 10px; }
+  #bandeau > span { min-width: 0; }
+}
+/* le bandeau d'un outil cache la bulle du prochain deblocage (meme endroit) */
+body:has(#bandeau.visible) #a-venir { display: none !important; }
+/* telephone en largeur : menu de construction moins haut, la ville reste visible */
+@media (max-height: 460px) {
+  #menu { padding: 6px 10px 8px; }
+  .menu-tete { margin-bottom: 4px; }
+  .onglet { padding: 4px 8px; font-size: 15px; }
+  .carte-bat { width: 104px; padding: 4px 4px 6px; }
+  .carte-bat img { width: 54px; height: 54px; }
+  .carte-bat .effets { display: none; }
+  #bandeau { top: 56px; }
+}
+
+/* menu de construction au-dessus de la barre du bas (il la cachait : Gestion,
+   Objectifs, Options devenaient inaccessibles tant qu'il etait ouvert) */
+#menu { bottom: 86px; border-radius: var(--rayon); }
+@media (max-width: 760px) { #menu { bottom: 62px; } }
+/* objectifs : jamais plus de 60 % de la hauteur, ils ne cachent plus le centre de la carte */
+#objectifs { max-height: min(60vh, calc(100vh - 150px)); }
+/* bandeau d'un outil : sous la barre d'infos du haut (il la chevauchait) */
+@media (min-width: 761px) { #bandeau { top: 84px; } }
+/* (ferme : il descend sous le bord de l'ecran, malgre son decalage au-dessus de la barre) */
+#menu:not(.ouvert) { transform: translate(-50%, calc(100% + 100px)); }
+@media (max-width: 760px) { #menu:not(.ouvert) { transform: translate(-50%, calc(100% + 76px)); } }
+/* petit ecran : la carte de crise se met de cote pendant qu'on choisit un batiment */
+@media (max-width: 760px), (max-height: 460px) { body:has(#menu.ouvert) #crise { display: none !important; } }
+
+/* bouton des cartes de niveau dans l'annonce */
+.annonce [data-cartes] { margin-top: 6px; }
+
+/* ------------------------------------------------ revue telephone */
+/* fiche d'un batiment : jamais plus haute que l'ecran (en largeur, le titre et la
+   croix sortaient par le haut) ; elle defile */
+#info { max-height: calc(100vh - 100px); overflow-y: auto; }
+@media (max-width: 760px) { #info { max-height: calc(100vh - 150px); } }
+@media (max-height: 460px) { #info { bottom: 62px; max-height: calc(100vh - 72px); width: min(340px, calc(100% - 16px)); right: auto; } }
+/* coffre de cartes : il defile si les cartes ne tiennent pas (le bouton « Super ! » restait hors de l'ecran) */
+.pack-fond { overflow-y: auto; justify-content: flex-start; }
+.pack-fond > :first-child { margin-top: auto; }
+.pack-fond > :last-child { margin-bottom: auto; }
+@media (max-height: 460px) {
+  .pack-scene { width: 120px; height: 90px; }
+  .pack-coffre { font-size: 64px; }
+  .pk-carte { width: 74px; height: 104px; }
+  .pk-face .pk-ico { font-size: 24px; }
+  .pack-titre { font-size: 15px; margin: 0; }
+}
+/* outil route au doigt : les boutons d'outils sur une seule ligne qui defile (le bandeau couvrait la moitie de l'ecran) */
+@media (max-width: 760px), (max-height: 460px) {
+  #bandeau-outils { flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start !important; padding-bottom: 2px; }
+  #bandeau-outils > * { flex: none; }
+  #bandeau > span { max-height: 3.2em; overflow: hidden; }
+}
+/* annonce de niveau sous la barre du haut sur telephone (elle la cachait) */
+@media (max-width: 760px) { #annonces { top: 64px; right: 8px; } .annonce { width: min(240px, calc(100vw - 16px)); } }
+@media (max-height: 460px) { #annonces { top: 58px; } }
+/* cibles de 40 px au doigt (croix, petits boutons, curseur) */
+@media (pointer: coarse) {
+  .fermer, .obj-titre .fermer { width: 40px; height: 40px; }
+  .btn.mini { min-height: 36px; }
+  #tuto-passer, #fete-voir, #crise-pub { min-height: 40px; padding-left: 12px; padding-right: 12px; }
+  .modal-boutons .btn { min-height: 44px; }
+  input[type=range] { height: 32px; }
+  #zoom button { width: 40px; height: 40px; }
+}
+/* textes trop fins sur telephone */
+@media (max-width: 760px) {
+  #revenu, .pastille, .carte-bat .effets, .carte-bat .collection, .carte-bat .taille, .onglet small, .obj-compte { font-size: 11px; }
+}
+/* petit ecran : la carte de crise s'efface aussi quand une fiche est ouverte */
+@media (max-width: 760px), (max-height: 460px) { body:has(#info.visible) #crise { display: none !important; } }
+
+/* ------------------------------------------------ revue ordinateur */
+/* bulle du tutoriel sous les panneaux (elle cachait la zone, les objectifs...) */
+#tuto { z-index: 4; }
+/* objectifs au-dessus de la barre du bas (le bas passait dessous), avec un defilement visible */
+#objectifs { bottom: 108px; max-height: min(60vh, calc(100vh - 200px)); }
+@media (max-width: 760px) { #objectifs { bottom: 66px; max-height: calc(100vh - 150px); } }
+/* ------------------------------------------------ boucle de revue, tour 1 */
+/* la carte de crise passe sous les panneaux (elle couvrait la zone, les objectifs...) */
+#crise { z-index: 5; }
+#zone-actions { z-index: 7; }
+@media (max-width: 760px), (max-height: 460px) {
+  body.obj-ouverts #crise, body:has(#zone-actions.visible) #crise { display: none !important; }
+}
+/* l'annonce de niveau (et son bouton « Carte de niveau ») au-dessus des objectifs */
+#annonces { z-index: 9; }
+/* telephone : la barre du bas sur toute la largeur, le zoom au-dessus d'elle */
+@media (max-width: 760px) {
+  #actions { right: 8px; }
+  #zoom { bottom: 66px; }
+  .fermer, .obj-titre .fermer, #info-fermer, #za-fermer, #obj-fermer { width: 40px; height: 40px; }
+  .btn.mini, #tuto-passer, #fete-voir, #crise-pub, .obj-prendre { min-height: 40px; }
+  #zoom button { width: 40px; height: 40px; }
+  #info { max-height: 55vh; }
+}
+@media (max-height: 460px) {
+  .btn.mini, #crise-pub { min-height: 36px; }
+  .niveau { width: auto; } .niv-txt { display: none; }
+  #zoom { bottom: 62px; }
+  #zoom #zoom-niv { display: none; }
+}
+/* coffre de 10 cartes sur telephone : cartes un peu plus petites */
+@media (max-width: 480px) { .pk-carte { width: 78px; height: 110px; } .pack-cartes { gap: 6px; } .pack-scene { height: 120px; } .pack-coffre { font-size: 80px; } }
+/* petits textes */
+.recompense-jour .jour small, .jour small { font-size: 11px; }
+/* ------------------------------------------------ boucle de revue, tour 2 */
+/* telephone : les boutons de la fiche restent visibles en bas (le texte defile au-dessus) */
+@media (max-width: 760px) {
+  .info-boutons { position: sticky; bottom: -12px; background: var(--fond); padding: 6px 0 2px; margin-bottom: -2px; z-index: 1; }
+  .info-boutons #b-deplacer, .info-boutons #b-supprimer { min-width: 44px; }
+}
+/* l'annonce de niveau et la carte de crise ne se chevauchent plus sur petit ecran */
+@media (max-width: 760px), (max-height: 460px) { body:has(#annonces .annonce) #crise { display: none !important; } }
+
+/* ------------------------------------------------ boucle de revue, tour 4 */
+/* objectifs ouverts pendant le tutoriel : la bulle passe en haut (ils la cachaient) */
+body.obj-ouverts #tuto { bottom: auto; top: 100px; }
+@media (max-width: 600px) { body.obj-ouverts #tuto { top: 62px; } }
+/* ------------------------------------------------ boucle de revue, tour 5 (paysage) */
+/* la bulle du tutoriel reste visible au-dessus des objectifs ou du menu sur petit ecran */
+@media (max-width: 760px), (max-height: 460px) {
+  body.obj-ouverts #tuto, #menu.ouvert ~ #tuto { z-index: 8; }
+}
+@media (max-height: 460px) {
+  #menu.ouvert ~ #tuto, body.obj-ouverts #tuto { top: 4px; bottom: auto; padding: 5px 10px; }
+  #tuto b { font-size: 13px; }
+  /* bandeau d'un outil : deux lignes au plus */
+  #bandeau { padding: 4px 4px 4px 10px; gap: 8px; font-size: 11.5px; }
+  #bandeau > span { max-height: 2.7em; overflow: hidden; line-height: 1.35; }
+  #bandeau .btn { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+  /* coffre de cartes : tout tient, bouton compris */
+  .pack-fond { gap: 6px; padding: 8px; }
+  .pack-scene { width: 90px; height: 64px; }
+  .pack-coffre { font-size: 48px; }
+  .pk-carte { width: 70px; height: 96px; }
+  .pk-face small { font-size: 9.5px; }
+  /* cibles de 40 px aussi sur les grands telephones en largeur */
+  .fermer, .obj-titre .fermer, #info-fermer, #za-fermer, #obj-fermer { width: 40px; height: 40px; }
+  #zoom button { width: 40px; height: 40px; }
+  .obj-prendre, .btn.mini, #crise-pub { min-height: 38px; }
+  .info-boutons #b-deplacer, .info-boutons #b-supprimer { min-width: 44px; }
+}
+@media (max-height: 460px) {
+  /* le texte et « Termine » sur la meme ligne, les outils en dessous */
+  #bandeau > span { flex: 1 1 50%; white-space: normal; max-height: 2.8em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #bandeau-outils { order: 5; flex-basis: 100%; }
+}
+@media (max-width: 760px), (max-height: 460px) { body:has(#bandeau.visible) #crise { display: none !important; } }
+
+/* ------------------------------------------------ boucle de revue, tour 6 */
+/* petit ecran : l'annonce de niveau ne couvre ni le bandeau d'un outil ni les objectifs
+   (la carte de niveau attend dans le bouton Coffre) */
+@media (max-width: 760px), (max-height: 460px) {
+  body:has(#bandeau.visible) #annonces, body.obj-ouverts #annonces { display: none; }
+}
+@media (max-height: 460px) {
+  #bandeau .btn, .obj-prendre, .modal-boutons .btn, #zone-actions .btn { min-height: 40px; }
+}
+/* ------------------------------------------------ boucle de revue, tour 7 (paysage) */
+@media (max-height: 460px) {
+  /* bulle du tutoriel en haut a gauche, sous la barre d'infos : elle ne couvre plus la carte */
+  #tuto { top: 58px; bottom: auto; left: 8px; transform: none; max-width: min(320px, 50vw); }
+  /* annonce de niveau compacte (elle cachait le zoom) et au-dessus des notifications */
+  .annonce-bats { display: none; }
+  #annonces { z-index: 21; }
+}
+/* ------------------------------------------------ boucle de revue, tour 8 */
+/* paysage : pendant un outil, la bulle du tutoriel descend en bas (elle couvrait le bandeau) */
+@media (max-height: 460px) { body:has(#bandeau.visible) #tuto { top: auto; bottom: 62px; } }
+/* onglets de la gestion : 40 px au doigt */
+@media (max-width: 760px) { .onglets-g button { min-height: 40px; } }
+/* ------------------------------------------------ boucle de revue, tour 9 */
+/* bulle du tutoriel de l'autre cote quand la main pointerait dessus */
+@media (max-height: 460px) { #tuto.cote { left: auto !important; right: 60px; transform: none; } }
+/* telephone : boutons des fenetres et curseur des graphismes a la taille du doigt */
+@media (max-width: 760px), (max-height: 460px) {
+  .modal-boutons .btn { min-height: 44px; }
+  .graph-curseur, #graph-curseur { height: 32px; }
+  #graph-auto { min-height: 40px; }
+  #crise-pub { min-height: 40px; }
+}
+/* ------------------------------------------------ boucle de revue, tour 11 */
+/* paysage : barre du bas en icones seules (les libelles sur deux lignes la rendaient tres haute) */
+@media (max-height: 460px) {
+  .act > span:not(.ic-e), .act > small { display: none; }
+  .act { padding: 9px 4px; min-height: 44px; }
+  #zone-actions { bottom: 64px; max-height: calc(100vh - 130px); overflow-y: auto; }
+}
+/* bouton « Recuperer » des objectifs : 44 px de large au moins */
+.obj-prendre { min-width: 44px; }
+/* ------------------------------------------------ boucle de revue, tour 12 */
+/* telephone en hauteur : le panneau de zone laisse les boutons de zoom libres */
+@media (max-width: 760px) and (min-height: 461px) {
+  #zone-actions { left: 8px; right: 58px; width: auto; max-width: none; transform: translate(0, 16px); }
+  #zone-actions.visible { transform: none; }
+}
+
+/* boucle de revue, tour 18 : bouton Rembourser assez grand au doigt */
+.pret .btn { min-height: 40px; }
+/* boucle de revue, tour 19 : nom de la ville et du palier en entier sur grand ecran */
+@media (min-width: 1200px) { .niveau { width: auto; min-width: 220px; max-width: 360px; } }
+/* boucle de revue, tour 22 : au doigt, toutes les cibles font 40 px (tablettes et telephones a l'horizontale compris) */
+@media (pointer: coarse) {
+  .btn.mini, .obj-prendre, #crise-pub, #bandeau-fini, #bandeau-annuler, .onglets-g button { min-height: 40px; }
+  .info-boutons #b-deplacer, .info-boutons #b-supprimer { min-width: 44px; }
+}
+/* boucle de revue, tour 23 : au doigt, supprimer, vendre, cases a cocher et boutons icones a 40 px */
+@media (pointer: coarse) {
+  .info-boutons #b-deplacer, .info-boutons #b-supprimer, .ress .btn, .offre-c .btn { min-height: 40px; }
+  .btn.mini { min-width: 40px; }
+  .choix { min-height: 40px; padding: 9px 0; box-sizing: border-box; }
+  .choix input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; margin: 0 6px 0 0; }
+}
+/* boucle de revue, tour 25 : telephone a l'horizontale, la fiche defile mais ses boutons restent visibles en bas */
+@media (max-height: 460px) {
+  #info .info-boutons { position: sticky; bottom: -1px; background: var(--fond); padding-top: 6px; padding-bottom: 4px; z-index: 1; }
+}
+/* boucle de revue, tour 26 : pas de zoom par double appui ni de menu « copier l'image » sur iPhone */
+html { touch-action: manipulation; }
+body { -webkit-touch-callout: none; }
+/* boucle de revue, tour 30 : la barre des fetes ne cache pas les boutons de la fiche */
+@media (max-width: 760px), (max-height: 460px) { body:has(#info.visible) #fete { display: none !important; } }
+/* boucle de revue, tour 31 : preference « moins d'animations » du systeme */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* boucle de revue, tour 32 : le focus donne par une fenetre ne se voit qu'au clavier */
+.modal .btn:focus:not(:focus-visible) { outline: none; }
+@media (pointer: coarse) { .modal .btn:focus { outline: none; } }
+/* boucle de revue, tour 35 : un long nom de ville sans espace passe a la ligne au lieu de deborder */
+#titre p, .modal > p, .toast { overflow-wrap: anywhere; }
+/* boucle de revue, tour 36 : au doigt, la barre de suivi et la sortie du mode photo aussi a 40 px */
+@media (pointer: coarse) { #suivi .btn, #suivi .btn.mini, #photo-fin { min-height: 40px; } }
+/* boucle de revue, tour 38 : au doigt, les boutons des fenetres d'ile (vendre une navette, jouer) aussi a 40 px */
+@media (pointer: coarse) { #i-vendre, #i-navette, .btn.pub-jeu { min-height: 40px; min-width: 40px; } }
