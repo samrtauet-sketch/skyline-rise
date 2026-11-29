@@ -332,10 +332,10 @@ function majSemaine() {
 // 3 secondes et une famille arrive tout de suite (le premier « wow »).
 const ETAPES = [
   { id: 'maison', txt: 'Pose ta première maison', onglet: 'ville', bat: 'maison', fini: () => PV.compter('maison') >= 1 },
-  { id: 'route', txt: 'Trace une route : choisis « Route en goudron », puis clique deux points sur la carte', txtTactile: 'Trace une route : choisis « Route en goudron », puis touche deux points sur la carte', onglet: 'reseaux', bat: 'r:goudron',
+  { id: 'route', txt: 'Trace une route : clique deux points', txtTactile: 'Trace une route : touche deux points', onglet: 'reseaux', bat: 'r:goudron',
     fini: () => S().routes.length > (S().tutoRoutes || 0) },
-  { id: 'commerce', txt: 'Ouvre une boulangerie au bord d\'une route', onglet: 'ville', bat: 'boulangerie', fini: () => PV.compter('boulangerie') >= 1 },
-  { id: 'elec', txt: 'Ajoute une éolienne pour l\'électricité', onglet: 'utilites', bat: 'eolienne', fini: () => PV.compter('eolienne') >= 1 },
+  { id: 'commerce', txt: 'Ouvre une boulangerie près de la route', onglet: 'ville', bat: 'boulangerie', fini: () => PV.compter('boulangerie') >= 1 },
+  { id: 'elec', txt: 'Ajoute une éolienne', onglet: 'utilites', bat: 'eolienne', fini: () => PV.compter('eolienne') >= 1 },
   { id: 'maire', txt: 'Tu es maire !', fini: () => false }
 ];
 PV.tutoEnCours = () => { const s = S(); return !!s && typeof s.tuto === 'number' && s.tuto < ETAPES.length; };
@@ -408,8 +408,9 @@ function majTuto() {
     PV.offrirArgent ? PV.offrirArgent(n) : (PV.etat().argent += n);
     toast('🎁 ' + PV.t('La région t\'aide pour ta première éolienne :') + ' +' + PV.fmt(n) + ' 💰', 'niveau');
   }
-  while (e.fini()) { s.tuto++; son('palier'); PV.mesure('tuto_' + s.tuto + '_' + ETAPES[s.tuto - 1].id); if (s.tuto === 1) s.tutoRoutes = s.routes.length; e = ETAPES[s.tuto]; }
-  const et = 'Étape ' + (s.tuto + 1) + ' / ' + ETAPES.length;
+  while (e.fini()) { s.tuto++; son('palier'); bravoTuto(); PV.mesure('tuto_' + s.tuto + '_' + ETAPES[s.tuto - 1].id); if (s.tuto === 1) s.tutoRoutes = s.routes.length; e = ETAPES[s.tuto]; }
+  // (« Tu es maire ! » n'est pas une etape a faire : on compte les 4 vraies)
+  const et = 'Étape ' + Math.min(s.tuto + 1, ETAPES.length - 1) + ' / ' + (ETAPES.length - 1);
   if (bulle.__et !== et) { bulle.__et = et; bulle.querySelector('#tuto-etape').textContent = et; bulle.querySelector('#tuto-txt').textContent = PV.tactile() && e.txtTactile ? e.txtTactile : e.txt; }
   bulle.querySelector('#tuto-passer').style.display = e.id === 'maire' ? 'none' : '';
   if (e.id === 'maire') { main.style.display = 'none'; if (!finMaire) { finMaire = true; feliciterMaire(); } return; }
@@ -440,6 +441,11 @@ function majTuto() {
   // (la main ne doit jamais pointer sur la bulle : la bulle change alors de cote)
   bulle.classList.toggle('cote', x < innerWidth / 2);         // (en largeur : la bulle passe du cote oppose a la main)
 }
+// etape reussie : la bulle s'allume en vert un instant (pas de message en plus)
+function bravoTuto() {
+  if (!bulle) return;
+  bulle.classList.remove('bravo'); void bulle.offsetWidth; bulle.classList.add('bravo');
+}
 // Passer le tutoriel (joueur qui connait deja les city builders) : il garde
 // la meme prime de fondation, et les objectifs prennent le relais
 function passerTuto() {
@@ -465,17 +471,14 @@ function passerTuto() {
 PV.feliciterMaire = () => feliciterMaire();
 function feliciterMaire() {
   son('palier');
-  // (deja nommee a l'accueil : on garde son nom, on ne le redemande pas)
-  const nommee = !!(S().nom && String(S().nom).trim());
-  let nomSaisi = '';                 // (la fenetre est retiree avant l'action : on garde le nom tape au fil de la frappe)
+  // (pas de nom a taper ici : sur telephone, beaucoup abandonnent. La ville s'appelle
+  // Skyline Rise, et on peut la renommer quand on veut dans les Options)
   PV.UI.modal('<div class="grand-emoji">🏡</div><h2>Bravo, tu es maire !</h2>' +
-    (nommee ? '<p>Maison, route, commerce, électricité : ta ville tourne !</p>'
-      : '<p>Maison, route, commerce, électricité : ta ville tourne. Comment s\'appelle-t-elle ?</p>' +
-        '<input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Skyline Rise" autocomplete="off">') +
+    '<p>Maison, route, commerce, électricité : ta ville tourne !</p>' +
     '<p>Les <b>🎯 objectifs</b> te guident ensuite et rapportent de l\'argent.</p>',
-    [{ txt: nommee ? 'Super !' : 'Fonder ma ville', cls: 'vert', action: () => {
+    [{ txt: 'Super !', cls: 'vert', action: () => {
       const s = S();
-      if (!nommee) s.nom = (nomSaisi || '').replace(/[<>&\x22]/g, '').trim().slice(0, 24) || 'Skyline Rise';
+      if (!(s.nom && String(s.nom).trim())) s.nom = 'Skyline Rise';
       s.tuto = ETAPES.length;
       PV.mesure('tuto_fini');
       PV.gagner(2000, true);
@@ -483,12 +486,6 @@ function feliciterMaire() {
       PV.sauver(); PV.UI.maj(true);
       if (PV.UI.recompenseDuJour) PV.UI.recompenseDuJour();
     } }]);
-  const cs = document.querySelectorAll('#nom-ville'), c = cs[cs.length - 1];     // (le champ de cette fenetre-ci)
-  if (c) {
-    c.oninput = () => { nomSaisi = c.value; };
-    c.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); nomSaisi = c.value; c.closest('.modal').querySelector('.btn.vert').click(); } };
-    setTimeout(() => { if (c.isConnected) c.focus(); }, 50);
-  }
 }
 // premier « wow » : la premiere maison du tutoriel sort de terre en 3 s,
 // une famille arrive aussitot et paie son premier loyer
@@ -761,7 +758,8 @@ PV.initRetention = function () {
   initAffichage();
   const tuto = demarrerTuto();
   PV.nouveauJoueur = !!tuto;
-  if (!tuto) rdvTitre();
+  // (pas d'ecran titre non plus pour une ville deja commencee : on y revient directement)
+  if (!tuto) PV.UI.jouer(true);
   // un evenement de saison en cours : on l'annonce une fois par jour
   const e = PV.evenementEnCours(), s = S();
   if (e && s.evtAnnonce !== jourDe(Date.now()) && !tuto) {

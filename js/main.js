@@ -1444,8 +1444,9 @@ function rendu() {
   // panneaux "a vendre" au centre des terrains achetables
   const P8 = PV.PARCELLE, prixT = PV.prixTerrain();
   // (a tous les zooms, et meme sans assez d'argent : le panneau est alors gris. Le joueur doit
-  // toujours voir ou sa ville peut s'agrandir ; de loin, le panneau grossit pour rester lisible)
-  for (let py = PV.ZONE.min / P8; py < PV.ZONE.max / P8; py++) for (let px = PV.ZONE.min / P8; px < PV.ZONE.xmax / P8; px++) {
+  // toujours voir ou sa ville peut s'agrandir ; de loin, le panneau grossit pour rester lisible.
+  // Pas sur les photos : une carte postale n'a pas de pancartes)
+  if (!document.body.classList.contains('photo')) for (let py = PV.ZONE.min / P8; py < PV.ZONE.max / P8; py++) for (let px = PV.ZONE.min / P8; px < PV.ZONE.xmax / P8; px++) {
     if (!PV.terrainAchetable(px, py)) continue;
     const cx = px * P8 + P8 / 2, cy = py * P8 + P8 / 2;
     if (vis(cx, cy)) objets.push({ k: cx + cy + 0.5, t: 7, x: cx, y: cy, prix: PV.fmt(prixT), ok: PV.etat().argent >= prixT });
@@ -1562,7 +1563,7 @@ function rendu3d() {
   indicationsSol(tx0, tx1, ty0, ty1);
   // panneaux "a vendre" (memes regles que le rendu 2D)
   const P8 = PV.PARCELLE, prixT = PV.prixTerrain();
-  {
+  if (!document.body.classList.contains('photo')) {
     for (let py = PV.ZONE.min / P8; py < PV.ZONE.max / P8; py++) for (let px = PV.ZONE.min / P8; px < PV.ZONE.xmax / P8; px++) {
       if (PV.terrainAchetable(px, py)) PV.panneauVente(g, px * P8 + P8 / 2, py * P8 + P8 / 2, PV.fmt(prixT), PV.etat().argent >= prixT);
     }

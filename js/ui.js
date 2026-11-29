@@ -1578,33 +1578,32 @@ function passerTitre() {
   PV.pause = false;
   PV.decalerTemps(Date.now() - debutTitre);
 }
-function jouer() {
+// (auto : lance tout seul au chargement, sans ecran titre. Les navigateurs ne laissent
+// demarrer la musique qu'apres un geste du joueur : elle attend le premier appui)
+function jouer(auto) {
   passerTitre();
   PV.Ads.jeuDemarre();
   PV.mesure('jouer');
-  PV.son.jouer('clic');
-  PV.musique.demarrer();
-  const nouvelle = !PV.etat().nom;
-  if (nouvelle) {
-    // la ville du joueur porte son nom : on s'y attache davantage
-    modal('<div class="grand-emoji">🏡</div><h2>Bienvenue, maire !</h2>' +
-      '<p>Comment s\'appelle ta ville ?</p>' +
-      '<input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Skyline Rise" autocomplete="off">' +
-      '<p>Ouvre les <b>🎯 objectifs</b> dans la barre du bas : ils te guident pas à pas et rapportent de l\'argent. ' +
-      'Trace les <b>routes</b> (Construire › Routes) et l\'argent rentre tout seul.</p>' +
-      '<p class="doux">' + (PV.tactile() ? 'Touche : poser · « Terminé » : quitter la construction · deux doigts : zoom' : 'Clic gauche : poser · clic droit : quitter la construction · molette : zoom') + '</p>',
-      [{ txt: 'Fonder ma ville', cls: 'vert', action: () => {
-        PV.etat().nom = nommer(nomSaisi);
-        PV.sauver(); maj(true);
-        recompenseDuJour(() => ouvrirMenu(true));
-      } }]);
-    const champ = $('#nom-ville');
-    champ.oninput = () => { nomSaisi = champ.value; };
-    champ.onkeydown = e => { if (e.key === 'Enter') champ.closest('.modal').querySelector('.btn.vert').click(); };
-    setTimeout(() => champ.focus(), 50);
-  } else { PV.absence = 0; recompenseDuJour(); }
+  if (auto === true) document.addEventListener('pointerdown', () => PV.musique.demarrer(), { once: true });
+  else { PV.son.jouer('clic'); PV.musique.demarrer(); }
+  // (une ville sans nom : elle s'appelle Skyline Rise, on la renomme dans les Options)
+  if (!PV.etat().nom) { PV.etat().nom = 'Skyline Rise'; PV.sauver(); maj(true); }
+  PV.absence = 0; recompenseDuJour();
 }
-let nomSaisi = '';
+// renommer sa ville (Options) : un nom choisi quand on en a envie, jamais impose au debut
+function renommerVille() {
+  let nomSaisi = PV.etat().nom || '';
+  modal('<h2>✏️ Nom de ta ville</h2><input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Skyline Rise" autocomplete="off">', [
+    { txt: 'Annuler' },
+    { txt: 'Valider', cls: 'vert', action: () => { PV.etat().nom = nommer(nomSaisi); PV.sauver(); maj(true); toast('✏️ ' + PV.etat().nom); } }
+  ]);
+  const cs = document.querySelectorAll('#nom-ville'), c = cs[cs.length - 1];
+  if (!c) return;
+  c.value = nomSaisi;
+  c.oninput = () => { nomSaisi = c.value; };
+  c.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); nomSaisi = c.value; c.closest('.modal').querySelector('.btn.vert').click(); } };
+  setTimeout(() => { if (c.isConnected) { c.focus(); c.select(); } }, 50);
+}
 function qualiteChoisie() {
   try { return localStorage.getItem('pv_qualite') || 'auto'; } catch (e) { return 'auto'; }
 }
@@ -2035,6 +2034,7 @@ function init() {
       { txt: PV.musique.active() ? '🎵 Musique : oui' : '🎵 Musique : non', action: () => { toast(PV.musique.basculer() ? 'Musique activée' : 'Musique coupée'); $('#btn-options').click(); } },
       { txt: PV.son.estMuet() ? '🔇 Bruitages : non' : '🔊 Bruitages : oui', action: () => { PV.son.basculer(); toast(PV.son.estMuet() ? 'Bruitages coupés' : 'Bruitages activés'); $('#btn-options').click(); } },
       { txt: '🌐 ' + PV.t('Langue :') + ' ' + PV.LANGUES.find(l => l[0] === PV.langue())[1], action: choisirLangue },
+      { txt: '✏️ Renommer la ville', action: renommerVille },
       { txt: '🌟 Héritage', action: ouvrirHeritage },
       { txt: '📤 Exporter la partie', action: exporterPartie },
       { txt: '📥 Importer une partie', action: importerPartie },
@@ -2161,6 +2161,6 @@ function panneauBac() {
   });
 }
 
-PV.UI = { init, maj, toast, modal, proposerArgent, recompenseDuJour, modePhoto, ouvrirMenu, menuOuvert: () => $('#menu').classList.contains('ouvert'), objectifsOuverts: () => listeOuverte, basculerObjectifs, selectionner, finMode, entrerMode, majBandeau, ouvrirConstruire, majSuivi, ouvrirGestion, fermerGestion, ouvrirZone, fermerZone, confirmerDemolition, confirmerZoneDemolition, proposerZoneTerrains, majZoom, proposerTerrain, passerTitre };
+PV.UI = { init, maj, toast, modal, proposerArgent, recompenseDuJour, modePhoto, ouvrirMenu, menuOuvert: () => $('#menu').classList.contains('ouvert'), objectifsOuverts: () => listeOuverte, basculerObjectifs, selectionner, finMode, entrerMode, majBandeau, ouvrirConstruire, majSuivi, ouvrirGestion, fermerGestion, ouvrirZone, fermerZone, confirmerDemolition, confirmerZoneDemolition, proposerZoneTerrains, majZoom, proposerTerrain, passerTitre, jouer };
 
 })(window.PV = window.PV || {});

@@ -106,6 +106,22 @@ function cadeauxQuotidiens(e, dt) {
   e.objets = e.objets.filter(o => o.q && (o.reste -= dt) > 0);
   // (pas pendant le tutoriel, ni dans un hameau de quelques maisons)
   if ((PV.tutoEnCours && PV.tutoEnCours()) || S().bats.length < 6) return;
+  // premiere fete de la ville, environ 5 minutes apres le debut : 3 cadeaux d'un coup,
+  // une seule fois (une surprise au moment ou un nouveau joueur pourrait decrocher)
+  if (!S().premiereFete && S().niveau <= 15) {
+    e.debutFete = (e.debutFete || 0) + dt;
+    if (e.debutFete >= 240) {
+      S().premiereFete = true;
+      let n = 0;
+      for (let k = 0; k < 3; k++) { const c = caseLibre(true); if (c) { e.objets.push({ x: c[0], y: c[1], reste: CADEAU_VIE * 1.5, id: Math.random(), q: 1 }); n++; } }
+      if (n) {
+        PV.UI.toast('🎉 Première fête de ta ville : des cadeaux sont apparus, attrape-les !', 'niveau');
+        PV.son.jouer('palier');
+        e.attenteQ = CADEAU_ATTENTE[1];
+        return;
+      }
+    }
+  }
   if (e.attenteQ === undefined) e.attenteQ = 25;
   e.attenteQ -= dt;
   if (e.attenteQ > 0 || e.objets.length) return;

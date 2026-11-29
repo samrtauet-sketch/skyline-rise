@@ -302,7 +302,7 @@ PV.styleDispo = id => (id === 'paves' || id === 'avenue' ? PV.avantage(id) : id 
 
 // ---------------------------------------------------------------- formules
 PV.EQ = {
-  argentDepart: 600,
+  argentDepart: 1500,
   // rythme de progression (mesure avec outils/simulation.js)
   // xp pour passer n -> n+1 : vite au debut, puis la courbe s'adoucit apres le
   // niveau 12 (sinon, vers 20-35 min de jeu, plus rien ne tombait pendant 15 min)
