@@ -1697,7 +1697,7 @@ function verifierOnglet() {
   const f = document.createElement('div');
   f.className = 'modal-fond'; f.id = 'autre-onglet'; f.style.zIndex = 1000; f.style.background = 'rgba(15, 18, 22, .94)';
   f.innerHTML = '<div class="modal" style="text-align:center"><h2>🗂️ ' + PV.t('Partie ouverte ailleurs') + '</h2><p>' +
-    PV.t('Petite Ville est ouvert dans un autre onglet. Pour ne rien perdre, un seul onglet joue à la fois.') +
+    PV.t('Skyline Rise est ouvert dans un autre onglet. Pour ne rien perdre, un seul onglet joue à la fois.') +
     '</p><div class="actions"><button class="btn vert">▶ ' + PV.t('Continuer ici') + '</button></div></div>';
   f.querySelector('button').onclick = () => location.reload();
   document.body.appendChild(f);
@@ -1728,10 +1728,10 @@ PV.importerPartie = function (texte) {
   let brut = null;
   try { brut = JSON.parse(texte); } catch (e) { }
   if (!brut || typeof brut !== 'object' || Array.isArray(brut) || brut.v !== 1 || !Array.isArray(brut.bats) ||
-    !brut.bats.some(b => b && b.id === 'mairie')) return { ok: false, raison: 'Ce fichier n\'est pas une partie de Petite Ville' };
+    !brut.bats.some(b => b && b.id === 'mairie')) return { ok: false, raison: 'Ce fichier n\'est pas une partie de Skyline Rise' };
   if (PV.BAC) return { ok: false, raison: 'Impossible dans la copie d\'essai' };
   assainir(brut, 0);
-  if (brut.m && brut.m !== M && (!Array.isArray(brut.routes) || (brut.aCouper && !Array.isArray(brut.aCouper)))) return { ok: false, raison: 'Ce fichier n\'est pas une partie de Petite Ville' };
+  if (brut.m && brut.m !== M && (!Array.isArray(brut.routes) || (brut.aCouper && !Array.isArray(brut.aCouper)))) return { ok: false, raison: 'Ce fichier n\'est pas une partie de Skyline Rise' };
   // pas de cadeau de retour : le temps reprend au moment de l'import
   brut.dernier = Date.now();
   try {

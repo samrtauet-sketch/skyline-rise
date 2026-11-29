@@ -176,7 +176,7 @@ PV.Ads = {
       }
       if (poki()) { PokiSDK.rewardedBreak().then(ok => fin(!!ok), () => fin(false)); return; }
     } catch (e) { fin(false); return; }
-    simulee('Merci de soutenir Petite Ville !', 3, fin);
+    simulee('Merci de soutenir Skyline Rise !', 3, fin);
   },
   // pub classique, placee seulement aux pauses naturelles (fin de niveau)
   pause(cb) {

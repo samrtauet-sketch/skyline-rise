@@ -450,7 +450,7 @@ function passerTuto() {
       const s = S();
       if (!PV.tutoEnCours() || finMaire || ETAPES[s.tuto].id === 'maire') return;      // (deja felicite : la prime est donnee la-bas)
       s.tuto = ETAPES.length; finMaire = true;
-      if (!s.nom) s.nom = 'Petite Ville';
+      if (!s.nom) s.nom = 'Skyline Rise';
       PV.mesure('tuto_passe');
       PV.gagner(2000, true);
       toast('🎉 ' + (PV.langue() === 'es' ? '¡' + s.nom + ' ' + PV.t('est fondée ! +2 000').replace('¡', '') : s.nom + ' ' + PV.t('est fondée ! +2 000')) + ' 💰', 'niveau');
@@ -471,11 +471,11 @@ function feliciterMaire() {
   PV.UI.modal('<div class="grand-emoji">🏡</div><h2>Bravo, tu es maire !</h2>' +
     (nommee ? '<p>Maison, route, commerce, électricité : ta ville tourne !</p>'
       : '<p>Maison, route, commerce, électricité : ta ville tourne. Comment s\'appelle-t-elle ?</p>' +
-        '<input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Petite Ville" autocomplete="off">') +
+        '<input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Skyline Rise" autocomplete="off">') +
     '<p>Les <b>🎯 objectifs</b> te guident ensuite et rapportent de l\'argent.</p>',
     [{ txt: nommee ? 'Super !' : 'Fonder ma ville', cls: 'vert', action: () => {
       const s = S();
-      if (!nommee) s.nom = (nomSaisi || '').replace(/[<>&\x22]/g, '').trim().slice(0, 24) || 'Petite Ville';
+      if (!nommee) s.nom = (nomSaisi || '').replace(/[<>&\x22]/g, '').trim().slice(0, 24) || 'Skyline Rise';
       s.tuto = ETAPES.length;
       PV.mesure('tuto_fini');
       PV.gagner(2000, true);

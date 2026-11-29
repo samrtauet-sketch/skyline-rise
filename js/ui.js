@@ -51,7 +51,7 @@ document.body.insertAdjacentHTML('beforeend', `
 <div id="titre">
   <div class="titre-boite">
     <div class="titre-logo">🏙️</div>
-    <h1>Petite Ville</h1>
+    <h1>Skyline Rise</h1>
     <p>Bâtis ta ville, du hameau à la mégalopole.</p>
     <button class="btn vert grand" id="btn-jouer">▶ Jouer</button>
   </div>
@@ -1586,7 +1586,7 @@ function jouer() {
     // la ville du joueur porte son nom : on s'y attache davantage
     modal('<div class="grand-emoji">🏡</div><h2>Bienvenue, maire !</h2>' +
       '<p>Comment s\'appelle ta ville ?</p>' +
-      '<input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Petite Ville" autocomplete="off">' +
+      '<input id="nom-ville" class="champ-texte" maxlength="24" placeholder="Skyline Rise" autocomplete="off">' +
       '<p>Ouvre les <b>🎯 objectifs</b> dans la barre du bas : ils te guident pas à pas et rapportent de l\'argent. ' +
       'Trace les <b>routes</b> (Construire › Routes) et l\'argent rentre tout seul.</p>' +
       '<p class="doux">' + (PV.tactile() ? 'Touche : poser · « Terminé » : quitter la construction · deux doigts : zoom' : 'Clic gauche : poser · clic droit : quitter la construction · molette : zoom') + '</p>',
@@ -1632,7 +1632,7 @@ function brancherGraphismes() {
     toast('🖥️ Graphismes : automatique');
   };
 }
-const nommer = v => (v || '').replace(/[<>&\x22]/g, '').trim().slice(0, 24) || 'Petite Ville';
+const nommer = v => (v || '').replace(/[<>&\x22]/g, '').trim().slice(0, 24) || 'Skyline Rise';
 
 // langue : la page se recharge dans la nouvelle langue (la ville est sauvegardee)
 function choisirLangue() {
@@ -1936,7 +1936,7 @@ function proposerTerrain(px, py) {
 // sur un autre navigateur ou appareil)
 function exporterPartie() {
   try {
-    const d = new Date(), nom = String(PV.etat().nom || 'Petite Ville').replace(/[^\wÀ-ſ-]+/g, '-').replace(/^-+|-+$/g, '') || 'petite-ville';
+    const d = new Date(), nom = String(PV.etat().nom || 'Skyline Rise').replace(/[^\wÀ-ſ-]+/g, '-').replace(/^-+|-+$/g, '') || 'skyline-rise';
     const lien = document.createElement('a');
     lien.href = URL.createObjectURL(new Blob([PV.exporterPartie()], { type: 'application/json' }));
     lien.download = nom + '-niveau-' + PV.etat().niveau + '-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
@@ -1952,15 +1952,15 @@ function importerPartie() {
   choix.onchange = () => {
     const f = choix.files && choix.files[0];
     if (!f) return;
-    if (f.size > 20e6) { toast('Ce fichier n\'est pas une partie de Petite Ville', 'erreur'); PV.son.jouer('non'); return; }
+    if (f.size > 20e6) { toast('Ce fichier n\'est pas une partie de Skyline Rise', 'erreur'); PV.son.jouer('non'); return; }
     const lecteur = new FileReader();
     lecteur.onerror = () => { toast('Fichier illisible', 'erreur'); PV.son.jouer('non'); };
     lecteur.onload = () => {
       const texte = String(lecteur.result || '');
       let apercu = null;
       try { apercu = JSON.parse(texte); } catch (e) { }
-      if (!apercu || apercu.v !== 1 || !Array.isArray(apercu.bats)) { toast('Ce fichier n\'est pas une partie de Petite Ville', 'erreur'); PV.son.jouer('non'); return; }
-      const nom = String(apercu.nom || 'Petite Ville').replace(/[<>&\x22]/g, '').slice(0, 24);
+      if (!apercu || apercu.v !== 1 || !Array.isArray(apercu.bats)) { toast('Ce fichier n\'est pas une partie de Skyline Rise', 'erreur'); PV.son.jouer('non'); return; }
+      const nom = String(apercu.nom || 'Skyline Rise').replace(/[<>&\x22]/g, '').slice(0, 24);
       modal('<h2>Importer cette partie ?</h2><p><b>' + nom + '</b> · niveau ' + Math.round(+apercu.niveau || 1) + ' · ' + apercu.bats.length + ' bâtiments</p>' +
         '<p class="doux">Elle remplace ta ville actuelle. Pense à exporter ta ville d\'abord si tu veux la garder.</p>', [
         { txt: 'Annuler' },
@@ -2120,15 +2120,15 @@ function modePhoto(v) {
   $('#photo-ok').onclick = () => {
     const c = PV.rendreMaintenant(), g = c.getContext('2d'), k = c.width / window.innerWidth;
     // le bandeau de la carte postale
-    const nom = PV.etat().nom || 'Petite Ville', st = PV.stats();
+    const nom = PV.etat().nom || 'Skyline Rise', st = PV.stats();
     g.fillStyle = 'rgba(35,40,45,.82)'; g.fillRect(0, c.height - 64 * k, c.width, 64 * k);
     g.fillStyle = '#e8ecef'; g.font = '600 ' + Math.round(26 * k) + 'px Barlow, system-ui, sans-serif'; g.textBaseline = 'middle';
     g.fillText(nom, 20 * k, c.height - 40 * k);
     g.fillStyle = '#9aa4ad'; g.font = Math.round(15 * k) + 'px Barlow, system-ui, sans-serif';
-    g.fillText(PV.nomPalier(PV.palier()) + ' · ' + PV.fmt(st.pop) + ' habitants · Petite Ville', 20 * k, c.height - 16 * k);
+    g.fillText(PV.nomPalier(PV.palier()) + ' · ' + PV.fmt(st.pop) + ' habitants · Skyline Rise', 20 * k, c.height - 16 * k);
     const a = document.createElement('a');
     a.href = c.toDataURL('image/png');
-    a.download = nom.replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '-').toLowerCase() + '-petite-ville.png';
+    a.download = nom.replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '-').toLowerCase() + '-skyline-rise.png';
     document.body.appendChild(a); a.click(); a.remove();
     PV.son.jouer('piece');
     toast('📷 Carte postale enregistrée !', 'niveau');

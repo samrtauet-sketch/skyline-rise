@@ -97,8 +97,8 @@ let motNom = null;
 function traduireTexte(s) {
   if (langue === 'fr' || !PV.TEXTES || !s) return s;
   // le nom de la ville (choisi par le joueur) ne se traduit jamais : on traduit autour
-  // (« Petite Ville », le nom par defaut, est aussi le nom du jeu : les phrases qui le contiennent ont leur traduction)
-  const nom0 = PV.etat && PV.etat() && PV.etat().nom, nom = nom0 === 'Petite Ville' ? null : nom0;
+  // (« Skyline Rise », le nom par defaut, est aussi le nom du jeu : les phrases qui le contiennent ont leur traduction)
+  const nom0 = PV.etat && PV.etat() && PV.etat().nom, nom = nom0 === 'Skyline Rise' ? null : nom0;
   if (nom && s === nom) return s;
   if (nom && nom.length >= 2 && s.indexOf(nom) >= 0) {
     // (le nom comme mot entier seulement : « Ma » ne doit pas couper « Maison »)
