@@ -1241,8 +1241,12 @@ PV.production = function (b, st, sansTaxe) {
   v *= Math.max(0.2, 1 + PV.aura(b) / 100);
   if (d.jobs) v *= st.eff;
   if (d.pop && b.id !== 'mairie') v *= PV.occupation(b);   // un logement vide ne rapporte rien
-  if (PV.multTaxe && !sansTaxe) v *= PV.multTaxe(b.id);         // taxes reglables (sauf pour la base des defis)
   if (PV.multServices) v *= PV.multServices();     // sans courant ni eau, tout tourne au ralenti
+  const mt = PV.multTaxe && !sansTaxe ? PV.multTaxe(b.id) : 1;   // taxes reglables (sauf pour la base des defis)
+  // taxe negative : la ville verse une subvention. Les bonus du joueur (pub x2, fete, serie,
+  // trophees, heritage, collection...) multiplient ses gains, jamais ce qu'il paie
+  if (mt < 0) return v * mt;
+  v *= mt;
   if (PV.boostActif()) v *= 2;
   if (PV.multFete) v *= PV.multFete();            // turbo des surprises de fete
   if (PV.multSerie) v *= PV.multSerie();          // serie de jours d'affilee (retention.js)

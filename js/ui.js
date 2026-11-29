@@ -772,14 +772,16 @@ const parMin = v => (v >= 0 ? '+' : '−') + PV.fmt(Math.abs(PV.parHeure(v))) + 
 function construireGestion() {
   const c = $('#gestion-corps'), S = PV.etat();
   if (ongletGestion === 'budget') {
-    c.innerHTML = '<div id="g-budget"></div><h3>Taxes</h3><p class="doux">Le revenu suit le taux, tout de suite : 24 % rapporte deux fois 12 %. Mais au-dessus de 12 %, les familles râlent ; chacune a sa propre limite (entre 13 et 22 %), et les plus agacées finissent par déménager. Sous 0 %, la taxe devient une <b>subvention</b> : la ville paie, les habitants sont ravis et les entreprises s’installent.</p>' +
+    c.innerHTML = '<div id="g-budget"></div><h3 id="g-titre-taxes">Taxes</h3><p class="doux">Le revenu suit le taux, tout de suite : 24 % rapporte deux fois 12 %. Mais au-dessus de 12 %, les familles râlent ; chacune a sa propre limite (entre 13 et 22 %), et les plus agacées finissent par déménager. Sous 0 %, la taxe devient une <b>subvention</b> : la ville paie, les habitants sont ravis et les entreprises s’installent.</p>' +
       '<p class="doux">🛒 🏭 Commerces et industrie : au-dessus de 12 %, l\'activité ralentit. Le meilleur rendement est vers 18 % ; à 30 %, ils rapportent moins qu\'à 12 %.</p>' +
       PV.TAXES.map(t => '<div class="taxe"><span>' + t.ico + ' ' + t.nom + '</span><input type="range" min="' + PV.TAXE_MIN + '" max="30" step="1" value="' + PV.taxe(t.id) + '" data-taxe="' + t.id + '"><b id="taxe-' + t.id + '">' + PV.taxe(t.id) + ' %</b></div>').join('') +
       '<h3>Factures</h3><p class="doux">Chaque habitant desservi paie son électricité, son eau, ses égouts et ses poubelles. Plus cher que 100 %, les familles râlent (surtout pour l\'eau et le courant) ; moins cher, elles sont contentes.</p>' +
       PV.FACTURES.map(f => '<div class="taxe"><span>' + f.ico + ' ' + f.nom + '</span><input type="range" min="0" max="200" step="10" value="' + PV.tarif(f.id) + '" data-tarif="' + f.id + '"><b id="tarif-' + f.id + '">' + PV.tarif(f.id) + ' %</b></div>').join('');
     if (!PV.avantage('taxes')) {
+      // (le message juste sous le titre : un curseur qui ne bouge pas, sans explication, a l'air casse)
       c.querySelectorAll('[data-taxe]').forEach(i => { i.disabled = true; });
-      c.insertAdjacentHTML('beforeend', '<p class="doux">🔒 Le réglage des taxes se débloque au palier ' + PV.nomPalier(PV.palierAvantage('taxes')) + '.</p>');
+      const h = c.querySelector('#g-titre-taxes');
+      if (h) h.insertAdjacentHTML('afterend', '<p class="alerte">🔒 Les taxes restent à 12 % pour le moment : leur réglage se débloque au palier ' + PV.nomPalier(PV.palierAvantage('taxes')) + '.</p>');
     }
     c.querySelectorAll('[data-tarif]').forEach(i => i.oninput = () => { PV.reglerTarif(i.dataset.tarif, +i.value); document.getElementById('tarif-' + i.dataset.tarif).textContent = PV.tarif(i.dataset.tarif) + ' %'; majGestion(); });
     c.querySelectorAll('[data-taxe]').forEach(i => i.oninput = () => { PV.reglerTaxe(i.dataset.taxe, +i.value); document.getElementById('taxe-' + i.dataset.taxe).textContent = i.value + ' %'; majGestion(); });
@@ -844,7 +846,8 @@ function majGestion() {
       (S.prets.length ? ligneG('💳 Prêts', parMin(-PV.remboursements())) : '') +
       '</div></div>' + ligneG('Solde', parMin(PV.soldeNet()), PV.soldeNet() < 0 ? 'total negatif' : 'total') +
       // beaucoup de courant en trop qui ne part pas a l'export : des centrales payees pour rien
-      (bl.prod.elec > bl.besoin.elec * 1.5 && !bl.exporte && bl.besoin.elec > 0
+      // (pas en debut de partie : le petit courant de la mairie n'est pas une centrale payee pour rien)
+      (bl.prod.elec - PV.EQ.services.mairie.elec > bl.besoin.elec * 0.5 && bl.prod.elec > bl.besoin.elec * 1.5 && !bl.exporte && bl.besoin.elec > 0
         ? '<p class="alerte">⚡ La ville produit ' + PV.fmt(bl.prod.elec / bl.besoin.elec) + ' fois l\'électricité dont elle a besoin, et le surplus est perdu : ' +
           (bl.region ? 'coche « Exporter le surplus » dans l\'onglet Services' : 'relie la ville à la grande ligne haute tension') + ' pour le vendre.</p>' : '');
   }
